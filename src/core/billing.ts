@@ -96,14 +96,44 @@ export function updateBillLineQuantity(
   nextQty: number,
 ): ActiveBill {
   if (bill.confirmed) return bill;
-  const clamped = Math.max(0.25, Math.round(nextQty * 100) / 100);
   const updated: ActiveBill = {
     ...bill,
-    items: bill.items.map((line) =>
-      line.id === lineId ? { ...line, quantity: clamped } : line,
-    ),
+    items: bill.items.map((line) => {
+      if (line.id !== lineId) return line;
+      const minQty = line.unit === 'pc' ? 1 : 0.25;
+      const normalized =
+        line.unit === 'pc'
+          ? Math.max(minQty, Math.round(nextQty))
+          : Math.max(minQty, Math.round(nextQty * 100) / 100);
+      return { ...line, quantity: normalized };
+    }),
   };
   return recalculateBill(updated);
+}
+
+export function removeBillLine(bill: ActiveBill, lineId: string): ActiveBill {
+  if (bill.confirmed) return bill;
+  const updated: ActiveBill = {
+    ...bill,
+    items: bill.items.filter((line) => line.id !== lineId),
+  };
+  return recalculateBill(updated);
+}
+
+export function getBillStockShortages(
+  catalog: CatalogItem[],
+  bill: ActiveBill,
+): Record<string, number> {
+  const byId = new Map(catalog.map((c) => [c.id, c]));
+  const shortages: Record<string, number> = {};
+  for (const line of bill.items) {
+    if (line.outOfStock) continue;
+    const item = byId.get(line.itemId);
+    if (item && line.quantity > item.stock) {
+      shortages[line.id] = item.stock;
+    }
+  }
+  return shortages;
 }
 
 export function setBillPaymentMode(
@@ -222,6 +252,12 @@ export function publishDraftSku(
     (c) => c.name.trim().toLowerCase() === norm,
   );
 
+  const words = norm.split(/\s+/).filter(Boolean);
+  const derivedAliases = new Set<string>([norm]);
+  if (words.length >= 3) {
+    derivedAliases.add(words.slice(-2).join(' '));
+  }
+
   const nextCatalog: CatalogItem[] = existingCatalog
     ? state.catalog.map((c) =>
         c.id === existingCatalog.id
@@ -240,7 +276,7 @@ export function publishDraftSku(
           pricePaise: draft.pricePaise,
           stock: draft.stock,
           unit: draft.unit,
-          aliases: [norm],
+          aliases: Array.from(derivedAliases),
           photoUri,
         },
         ...state.catalog,
@@ -260,16 +296,28 @@ export function buildUpiUri(upiId: string, baakiPaise: number): string {
 }
 
 export function sanitizeIndianPhone(rawPhone: string): string {
-  const stripped = rawPhone.replace(/[\s\-()]/g, '');
-  if (!stripped) return '';
-  let digits = stripped;
-  if (digits.startsWith('+91')) {
+  const trimmed = rawPhone.trim();
+  if (!trimmed) return '';
+  // Reject multiple numbers separated by comma/slash or non-phone text
+  if (/[,;/|]/.test(trimmed) || /[a-zA-Z]/.test(trimmed)) return '';
+  const stripped = trimmed.replace(/[\s\-()]/g, '');
+  if (!/^\+?\d+$/.test(stripped)) return '';
+
+  // Reject explicit non-Indian country codes like +1...
+  if (stripped.startsWith('+') && !stripped.startsWith('+91')) return '';
+
+  let digits = stripped.replace(/^\+/, '');
+  if (digits.startsWith('0091') && digits.length === 14) {
+    digits = digits.slice(4);
+  } else if (digits.startsWith('091') && digits.length === 13) {
     digits = digits.slice(3);
   } else if (digits.startsWith('91') && digits.length === 12) {
     digits = digits.slice(2);
+  } else if (digits.startsWith('0') && digits.length === 11) {
+    digits = digits.slice(1);
   }
-  digits = digits.replace(/^0+/, '');
-  return digits.replace(/\D/g, '');
+
+  return digits.length === 10 ? digits : '';
 }
 
 export function buildWhatsAppBillMessage(bill: ActiveBill, upiId: string): string {
@@ -305,7 +353,7 @@ export function buildWhatsAppUrl(
 ): { url: string; normalizedPhone: string } {
   const phone = sanitizeIndianPhone(rawPhone);
   const encoded = encodeURIComponent(message);
-  if (phone.length >= 10) {
+  if (phone.length === 10) {
     return {
       url: `https://wa.me/91${phone}?text=${encoded}`,
       normalizedPhone: phone,

@@ -33,5 +33,6 @@ Use this board to coordinate parallel work across **Antigravity**, **Claude Code
 | Task | Owner & Agent | PR / Commit | Handoff Notes |
 | :--- | :--- | :--- | :--- |
 | Repository bootstrap & multi-agent setup | Jai (Antigravity) | `2b0a4cc` | Base context & collaboration rules in place. |
-| Hath-Free Desk Expo MVP | Jai (Antigravity) | `feat/jai-antigravity/hath-free-desk-mvp` | Full offline-capable Expo app, 4-stage parser, deterministic paise billing, UPI QR, `wa.me` + fallback preview, Draft SKUs, Shop Memory, 10/10 unit tests & Android Metro bundle verified. |
+| Hath-Free Desk Expo MVP | Jai (Antigravity) | `2c4ad81` | Full offline-capable Expo app, 4-stage parser, deterministic paise billing, UPI QR, `wa.me` + fallback preview, Draft SKUs, Shop Memory, Council UX rewrite. |
+| Independent QA bugfix sweep (`B1–B7`, `M1–M12`, `U6–U11`, `P2`) | Jai (Antigravity) | `main` | Fixed Paid-now typing bug (`B1`), scoped Undo & cleared on confirm (`B2/B3`), real voice `undo` (`B4`), tab-switch flush (`B5`), already-billed queue guard (`B6`), empty array persistence (`B7`), parser accuracy (`M1–M12`), strict 10-digit phone (`U7`), Reset confirm (`U8`), PTT double-tap guard (`U9`), Mic pill trigger (`U10`), remove-line (`U11`), acronym preservation (`P2`). 11/11 tests + live browser E2E verified. |
 

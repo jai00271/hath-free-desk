@@ -42,6 +42,7 @@ export function Header({
   onMicPillPress,
 }: HeaderProps) {
   const [editingUpi, setEditingUpi] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const [upiDraft, setUpiDraft] = useState(upiId);
 
   const handleSaveUpi = () => {
@@ -100,6 +101,7 @@ export function Header({
               accessibilityRole="button"
               accessibilityLabel="Edit UPI ID"
               onPress={() => {
+                setConfirmingReset(false);
                 setUpiDraft(upiId);
                 setEditingUpi((prev) => !prev);
               }}
@@ -115,9 +117,13 @@ export function Header({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Reset Demo"
-              onPress={onResetDemo}
+              onPress={() => {
+                setEditingUpi(false);
+                setConfirmingReset((prev) => !prev);
+              }}
               style={({ pressed }) => [
                 styles.iconPill,
+                confirmingReset && styles.iconPillActive,
                 pressed && styles.pressed,
               ]}
             >
@@ -152,6 +158,41 @@ export function Header({
                 ]}
               >
                 <Text style={styles.upiSaveText}>Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Inline Reset Demo confirmation guard so one stray tap cannot wipe the day's books */}
+        {confirmingReset ? (
+          <View style={styles.upiEditorCard}>
+            <Text style={styles.upiEditorLabel}>
+              Reset demo? This clears today's totals and restores seeded stock & memory.
+            </Text>
+            <View style={styles.upiEditorRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setConfirmingReset(false)}
+                style={({ pressed }) => [
+                  styles.resetCancelBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.resetCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Confirm Reset Demo"
+                onPress={() => {
+                  setConfirmingReset(false);
+                  onResetDemo();
+                }}
+                style={({ pressed }) => [
+                  styles.resetConfirmBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.upiSaveText}>Yes, Reset Demo</Text>
               </Pressable>
             </View>
           </View>
@@ -370,6 +411,29 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  resetCancelBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.hairlineStrong,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  resetCancelText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  resetConfirmBtn: {
+    flex: 1.2,
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: COLORS.danger,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   kpiRow: {
     flexDirection: 'row',

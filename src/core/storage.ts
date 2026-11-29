@@ -16,13 +16,12 @@ export async function loadStoreState(): Promise<StoreState> {
       const merged: StoreState = {
         ...seed,
         ...parsed,
-        catalog: Array.isArray(parsed.catalog) && parsed.catalog.length > 0 ? parsed.catalog : seed.catalog,
+        catalog: Array.isArray(parsed.catalog) ? parsed.catalog : seed.catalog,
         draftSkus: Array.isArray(parsed.draftSkus) ? parsed.draftSkus : seed.draftSkus,
-        memoryRules:
-          Array.isArray(parsed.memoryRules) && parsed.memoryRules.length > 0
-            ? parsed.memoryRules
-            : seed.memoryRules,
-        queue: Array.isArray(parsed.queue) && parsed.queue.length > 0 ? parsed.queue : seed.queue,
+        memoryRules: Array.isArray(parsed.memoryRules)
+          ? parsed.memoryRules
+          : seed.memoryRules,
+        queue: Array.isArray(parsed.queue) ? parsed.queue : seed.queue,
         confirmedBillIds: Array.isArray(parsed.confirmedBillIds) ? parsed.confirmedBillIds : [],
       };
       memoryFallback = merged;

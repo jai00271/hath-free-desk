@@ -24,9 +24,13 @@ import { BillSheet } from './src/components/BillSheet';
 import { COLORS, SHADOWS, SIZES } from './src/components/theme';
 import {
   confirmBillInStore,
+  formatQty,
   formatRs,
+  formatRupeesDecimal,
+  getBillStockShortages,
   publishDraftSku,
   recalculateBill,
+  removeBillLine,
   setBillPaymentMode,
   toggleBillLineOutOfStock,
   updateBillLineQuantity,
@@ -39,6 +43,7 @@ import { loadStoreState, resetStoreState, saveStoreState } from './src/core/stor
 import type {
   ActiveBill,
   DemoClip,
+  DraftSku,
   QueueCard,
   StoreState,
   TranscriptSegment,
@@ -54,12 +59,19 @@ import {
   triggerHaptic,
 } from './src/voice/speechFeedback';
 
-interface UndoSnapshot {
-  store: StoreState;
-  activeBill: ActiveBill | null;
-  billSheetVisible: boolean;
-  label: string;
-}
+// Scoped undo snapshots ensure undoing a voice action never wipes unrelated stock, memory, or confirmed bills.
+type UndoSnapshot =
+  | {
+      kind: 'bill';
+      activeBill: ActiveBill | null;
+      billSheetVisible: boolean;
+      label: string;
+    }
+  | {
+      kind: 'draft_sku';
+      draftSkus: DraftSku[];
+      label: string;
+    };
 
 function countSegmentWords(segments: TranscriptSegment[]): number {
   return segments.reduce(
@@ -85,9 +97,12 @@ function HathFreeDeskApp() {
   const [isSpeakingConfirmation, setIsSpeakingConfirmation] = useState(false);
   const [sheetToast, setSheetToast] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
+  const [confirmedQueueBills, setConfirmedQueueBills] = useState<Record<string, ActiveBill>>({});
 
   const demoClipIndexRef = useRef(0);
+  const lastPttTapRef = useRef(0);
   const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingFinishRef = useRef<(() => void) | null>(null);
   const sheetOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -117,6 +132,7 @@ function HathFreeDeskApp() {
       clearInterval(streamTimerRef.current);
       streamTimerRef.current = null;
     }
+    pendingFinishRef.current = null;
     if (sheetOpenTimerRef.current) {
       clearTimeout(sheetOpenTimerRef.current);
       sheetOpenTimerRef.current = null;
@@ -124,6 +140,26 @@ function HathFreeDeskApp() {
     if (confirmTimerRef.current) {
       clearTimeout(confirmTimerRef.current);
       confirmTimerRef.current = null;
+    }
+    stopAllSpeech();
+    setIsSpeakingConfirmation(false);
+    setIsStreaming(false);
+  }, []);
+
+  // If the user switches tabs mid-transcription, complete the pending parse cleanly instead of losing the order.
+  const flushPendingTranscription = useCallback(() => {
+    if (streamTimerRef.current) {
+      clearInterval(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+    const finish = pendingFinishRef.current;
+    pendingFinishRef.current = null;
+    if (finish) {
+      finish();
+    }
+    if (sheetOpenTimerRef.current) {
+      clearTimeout(sheetOpenTimerRef.current);
+      sheetOpenTimerRef.current = null;
     }
     stopAllSpeech();
     setIsSpeakingConfirmation(false);
@@ -232,8 +268,42 @@ function HathFreeDeskApp() {
       setVisibleWordLimit(shown);
 
       const finishExecution = () => {
+        pendingFinishRef.current = null;
         setVisibleWordLimit(null);
         setIsStreaming(false);
+
+        if (parsed.intent === 'query') {
+          if (parsed.items.length > 0) {
+            const first = parsed.items[0];
+            const catItem = store.catalog.find((c) => c.id === first.itemId);
+            const stockNote = catItem
+              ? ` (${formatQty(catItem.stock, catItem.unit)} in stock)`
+              : '';
+            const answer = `${first.name}: ₹${formatRupeesDecimal(first.unitPricePaise)}${first.unit === 'kg' ? '/kg' : ''}${stockNote}`;
+            playSpokenConfirmation(answer, answer);
+          } else {
+            setStatusBanner('Price check: item not found in catalog.');
+          }
+          return;
+        }
+
+        if (parsed.intent === 'undo') {
+          if (undoStack.length === 0) {
+            setStatusBanner('Nothing to undo.');
+            return;
+          }
+          const last = undoStack[undoStack.length - 1];
+          setUndoStack((prev) => prev.slice(0, -1));
+          if (last.kind === 'bill') {
+            setActiveBill(last.activeBill);
+            setBillSheetVisible(Boolean(last.activeBill));
+          } else {
+            persistStore({ ...store, draftSkus: last.draftSkus });
+          }
+          triggerHaptic('warning');
+          playSpokenConfirmation('Wapas kar diya.', `Undone: ${last.label}`);
+          return;
+        }
 
         if (parsed.intent === 'cancel') {
           if (!activeBill || activeBill.confirmed) {
@@ -243,9 +313,9 @@ function HathFreeDeskApp() {
           setUndoStack((prev) => [
             ...prev.slice(-7),
             {
-              store,
+              kind: 'bill',
               activeBill,
-              billSheetVisible,
+              billSheetVisible: true,
               label: `Restored ${activeBill.customerName}'s bill`,
             },
           ]);
@@ -269,9 +339,8 @@ function HathFreeDeskApp() {
           setUndoStack((prev) => [
             ...prev.slice(-7),
             {
-              store,
-              activeBill,
-              billSheetVisible,
+              kind: 'draft_sku',
+              draftSkus: store.draftSkus,
               label: `Removed draft ${parsed.draft_sku?.name}`,
             },
           ]);
@@ -286,7 +355,7 @@ function HathFreeDeskApp() {
           const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
           playSpokenConfirmation(
             `${draft.name} draft save ho gaya, ${formatRs(draft.pricePaise)}.`,
-            `${bannerPrefix}${deduplicated ? 'Updated' : 'Saved'} Draft SKU: ${draft.name} (${formatRs(draft.pricePaise)}, ${draft.stock} ${draft.unit}). Add photo in Stock tab.`,
+            `${bannerPrefix}${deduplicated ? 'Updated' : 'Saved'} Draft SKU: ${draft.name} (₹${formatRupeesDecimal(draft.pricePaise)}, ${draft.stock} ${draft.unit}). Add photo in Stock tab.`,
           );
           return;
         }
@@ -302,27 +371,45 @@ function HathFreeDeskApp() {
             setStatusBanner('Tell me which item quantity to change.');
             return;
           }
+
+          const updatesByItemId = new Map(
+            parsed.items.map((item) => [item.itemId, item]),
+          );
+          let matchedExisting = false;
+          const nextItems = activeBill.items
+            .map((line) => {
+              const edit = updatesByItemId.get(line.itemId);
+              if (!edit) return line;
+              matchedExisting = true;
+              if (edit.removeRequested || edit.quantity <= 0) {
+                return null;
+              }
+              return { ...line, quantity: edit.quantity, outOfStock: false };
+            })
+            .filter((line): line is NonNullable<typeof line> => line !== null);
+
+          if (!matchedExisting) {
+            const targetName = parsed.items[0].name;
+            const msg = `${targetName} is not on this bill.`;
+            setSheetToast(msg);
+            setStatusBanner(msg);
+            triggerHaptic('warning');
+            return;
+          }
+
           setUndoStack((prev) => [
             ...prev.slice(-7),
             {
-              store,
+              kind: 'bill',
               activeBill,
-              billSheetVisible,
+              billSheetVisible: true,
               label: `Reverted voice edit on ${activeBill.customerName}`,
             },
           ]);
 
-          const updatesByItemId = new Map(
-            parsed.items.map((item) => [item.itemId, item.quantity]),
-          );
           let updatedBill: ActiveBill = {
             ...activeBill,
-            items: activeBill.items.map((line) => {
-              const nextQty = updatesByItemId.get(line.itemId);
-              return nextQty !== undefined
-                ? { ...line, quantity: nextQty, outOfStock: false }
-                : line;
-            }),
+            items: nextItems,
             segments: [
               ...activeBill.segments,
               { kind: 'text', text: ' · [Voice Undo] ' },
@@ -336,12 +423,15 @@ function HathFreeDeskApp() {
 
           const editedItem = parsed.items[0];
           const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
-          setSheetToast(
-            `Updated ${editedItem.name} -> ${editedItem.quantity} · Total ${formatRs(updatedBill.totalPaise)}`,
-          );
+          const summaryMsg = editedItem.removeRequested
+            ? `Removed ${editedItem.name} · Total ₹${formatRupeesDecimal(updatedBill.totalPaise)}`
+            : `Updated ${editedItem.name} -> ${editedItem.quantity} · Total ₹${formatRupeesDecimal(updatedBill.totalPaise)}`;
+          setSheetToast(summaryMsg);
           playSpokenConfirmation(
-            `Theek hai, ${editedItem.quantity} ${editedItem.name}. Naya total ${formatRs(updatedBill.totalPaise)}.`,
-            `${bannerPrefix}Updated ${editedItem.name} -> ${editedItem.quantity}. New Total: ${formatRs(updatedBill.totalPaise)}`,
+            editedItem.removeRequested
+              ? `${editedItem.name} hata diya. Naya total ${formatRs(updatedBill.totalPaise)}.`
+              : `Theek hai, ${editedItem.quantity} ${editedItem.name}. Naya total ${formatRs(updatedBill.totalPaise)}.`,
+            `${bannerPrefix}${summaryMsg}`,
           );
           return;
         }
@@ -350,8 +440,9 @@ function HathFreeDeskApp() {
         if (parsed.items.length === 0) {
           setStatusBanner(
             opts.preNotice
-              ? `${opts.preNotice} · No catalog item matched.`
-              : 'No matching catalog or Shop Memory item found. Try adding a rule in Stock tab.',
+              ? `${opts.preNotice} · ${parsed.ambiguity_flags[0] ?? 'No catalog item matched.'}`
+              : (parsed.ambiguity_flags[0] ??
+                'No matching catalog or Shop Memory item found. Try adding a rule in Stock tab.'),
           );
           return;
         }
@@ -359,15 +450,22 @@ function HathFreeDeskApp() {
         setUndoStack((prev) => [
           ...prev.slice(-7),
           {
-            store,
+            kind: 'bill',
             activeBill,
             billSheetVisible,
             label: 'Undid last draft bill',
           },
         ]);
 
+        const deterministicBillId = opts.sourceQueueId
+          ? `bill-${opts.sourceQueueId}`
+          : `bill-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        const alreadyConfirmedQueue = Boolean(
+          opts.sourceQueueId && store.confirmedBillIds.includes(deterministicBillId),
+        );
+
         const nextBill: ActiveBill = recalculateBill({
-          billId: `bill-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          billId: deterministicBillId,
           sourceQueueId: opts.sourceQueueId,
           customerName: parsed.customer_name ?? 'Walk-in Customer',
           phone: '',
@@ -376,7 +474,7 @@ function HathFreeDeskApp() {
           paidPaise: parsed.paid_amount,
           baakiPaise: parsed.baaki_amount,
           totalPaise: parsed.total_amount,
-          confirmed: false,
+          confirmed: alreadyConfirmedQueue,
           rawTranscript: rawText,
           segments: nextSegments,
           filteredBanter: parsed.filtered_banter,
@@ -389,18 +487,18 @@ function HathFreeDeskApp() {
         const statusWord =
           nextBill.baakiPaise === 0
             ? 'Paid'
-            : `${formatRs(nextBill.baakiPaise)} Baaki`;
+            : `₹${formatRupeesDecimal(nextBill.baakiPaise)} Baaki`;
         const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
         playSpokenConfirmation(
           `${nextBill.customerName}, total ${formatRs(nextBill.totalPaise)}, ${statusWord}.`,
-          `${bannerPrefix}${nextBill.customerName}: ${formatRs(nextBill.totalPaise)} (${statusWord}) — Opening bill...`,
+          `${bannerPrefix}${nextBill.customerName}: ₹${formatRupeesDecimal(nextBill.totalPaise)} (${statusWord}) — Opening bill...`,
         );
 
         // Let mobile users see the filtered transcript & Memory tags for 1.1s before sliding up the bill sheet
         sheetOpenTimerRef.current = setTimeout(() => {
           setBillSheetVisible(true);
           setStatusBanner(
-            `${nextBill.customerName}: ${formatRs(nextBill.totalPaise)} (${statusWord})`,
+            `${nextBill.customerName}: ₹${formatRupeesDecimal(nextBill.totalPaise)} (${statusWord})`,
           );
           sheetOpenTimerRef.current = null;
         }, 1100);
@@ -411,6 +509,7 @@ function HathFreeDeskApp() {
         return;
       }
 
+      pendingFinishRef.current = finishExecution;
       streamTimerRef.current = setInterval(() => {
         shown += 2;
         if (shown >= totalWords) {
@@ -431,6 +530,7 @@ function HathFreeDeskApp() {
       persistStore,
       playSpokenConfirmation,
       store,
+      undoStack,
     ],
   );
 
@@ -453,6 +553,13 @@ function HathFreeDeskApp() {
   }, [runParsedUtterance, stopRecordingHardware]);
 
   const handlePushToTalkPress = useCallback(async () => {
+    // Guard against rapid accidental double-taps skipping clips in demo mode
+    const now = Date.now();
+    if (!isRecordingRef.current && now - lastPttTapRef.current < 450) {
+      return;
+    }
+    lastPttTapRef.current = now;
+
     clearTimersAndSpeech();
     triggerHaptic('record');
 
@@ -546,13 +653,24 @@ function HathFreeDeskApp() {
   const handleSelectQueueCard = useCallback(
     (card: QueueCard) => {
       triggerHaptic('tap');
+      // Prevent double-billing an already-confirmed WhatsApp voice note
+      if (card.processed || store.confirmedBillIds.includes(`bill-${card.id}`)) {
+        const existing = confirmedQueueBills[card.id];
+        if (existing) {
+          clearTimersAndSpeech();
+          setActiveBill(existing);
+          setSheetToast('Already billed — view or resend on WhatsApp.');
+          setBillSheetVisible(true);
+          return;
+        }
+      }
       runParsedUtterance(card.transcript, {
         sourceLabel: `WhatsApp · ${card.customerName}`,
         fallbackCustomerName: card.customerName,
         sourceQueueId: card.id,
       });
     },
-    [runParsedUtterance],
+    [clearTimersAndSpeech, confirmedQueueBills, runParsedUtterance, store.confirmedBillIds],
   );
 
   const handleTriggerDemoClip = useCallback(
@@ -580,12 +698,15 @@ function HathFreeDeskApp() {
     if (undoStack.length === 0) return;
     const last = undoStack[undoStack.length - 1];
     setUndoStack((prev) => prev.slice(0, -1));
-    persistStore(last.store);
-    setActiveBill(last.activeBill);
-    setBillSheetVisible(last.billSheetVisible);
+    if (last.kind === 'bill') {
+      setActiveBill(last.activeBill);
+      setBillSheetVisible(Boolean(last.activeBill && last.billSheetVisible));
+    } else {
+      persistStore({ ...store, draftSkus: last.draftSkus });
+    }
     triggerHaptic('warning');
     setStatusBanner(`Undone: ${last.label}`);
-  }, [clearTimersAndSpeech, persistStore, undoStack]);
+  }, [clearTimersAndSpeech, persistStore, store, undoStack]);
 
   const handleResetDemo = useCallback(async () => {
     clearTimersAndSpeech();
@@ -596,10 +717,12 @@ function HathFreeDeskApp() {
     setStore(fresh);
     setActiveBill(null);
     setBillSheetVisible(false);
+    setConfirmedQueueBills({});
     setSegments([]);
     setVisibleWordLimit(null);
     setTranscriptSource(null);
     setUndoStack([]);
+    setSheetToast(null);
     demoClipIndexRef.current = 0;
     setActiveTab('workbench');
     triggerHaptic('tap');
@@ -607,15 +730,8 @@ function HathFreeDeskApp() {
   }, [clearTimersAndSpeech, stopRecordingHardware]);
 
   const handleMicPillPress = useCallback(() => {
-    clearTimersAndSpeech();
-    if (isRecordingRef.current) {
-      void finishLiveRecordingAndTranscribe();
-      return;
-    }
-    setStatusBanner(
-      'Privacy active: microphone stays OFF until you tap Push to Talk (10s cap).',
-    );
-  }, [clearTimersAndSpeech, finishLiveRecordingAndTranscribe]);
+    void handlePushToTalkPress();
+  }, [handlePushToTalkPress]);
 
   const handleConfirmBill = useCallback((): ActiveBill | null => {
     clearTimersAndSpeech();
@@ -623,6 +739,12 @@ function HathFreeDeskApp() {
     const result = confirmBillInStore(store, activeBill);
     persistStore(result.state);
     setActiveBill(result.bill);
+    // Once a bill is confirmed & sent on WhatsApp, clear draft undo history so Undo cannot erase sent udhaar.
+    setUndoStack([]);
+    if (result.bill.sourceQueueId) {
+      const qId = result.bill.sourceQueueId;
+      setConfirmedQueueBills((prev) => ({ ...prev, [qId]: result.bill }));
+    }
     triggerHaptic('success');
     if (!result.alreadyConfirmed) {
       playSpokenConfirmation(
@@ -712,7 +834,7 @@ function HathFreeDeskApp() {
           activeTab={activeTab}
           draftSkuCount={store.draftSkus.length}
           onSelectTab={(tab) => {
-            clearTimersAndSpeech();
+            flushPendingTranscription();
             triggerHaptic('tap');
             setActiveTab(tab);
           }}
@@ -781,6 +903,7 @@ function HathFreeDeskApp() {
           recordingSeconds={recordingSeconds}
           visibleWordLimit={visibleWordLimit}
           sheetToast={sheetToast}
+          stockShortages={activeBill ? getBillStockShortages(store.catalog, activeBill) : {}}
           onClose={() => {
             clearTimersAndSpeech();
             setSheetToast(null);
@@ -801,6 +924,11 @@ function HathFreeDeskApp() {
             triggerHaptic('tap');
             setActiveBill((prev) => (prev ? updateBillLineQuantity(prev, lineId, nextQty) : null));
           }}
+          onRemoveLine={(lineId) => {
+            clearTimersAndSpeech();
+            triggerHaptic('tap');
+            setActiveBill((prev) => (prev ? removeBillLine(prev, lineId) : null));
+          }}
           onSetPaymentMode={(mode, paidPaise) => {
             clearTimersAndSpeech();
             setActiveBill((prev) =>
@@ -809,6 +937,9 @@ function HathFreeDeskApp() {
           }}
           onUpdatePhone={(phone) => {
             setActiveBill((prev) => (prev ? { ...prev, phone } : null));
+          }}
+          onUpdateCustomerName={(name) => {
+            setActiveBill((prev) => (prev ? { ...prev, customerName: name } : null));
           }}
           onConfirmBill={handleConfirmBill}
         />

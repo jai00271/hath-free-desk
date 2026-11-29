@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Linking,
   Modal,
@@ -19,6 +19,7 @@ import {
   buildWhatsAppUrl,
   formatQty,
   formatRupeesDecimal,
+  sanitizeIndianPhone,
 } from '../core/billing';
 import type { ActiveBill } from '../core/types';
 import { Icon } from './Icons';
@@ -34,13 +35,16 @@ interface BillSheetProps {
   recordingSeconds: number;
   visibleWordLimit: number | null;
   sheetToast: string | null;
+  stockShortages: Record<string, number>;
   onClose: () => void;
   onVoiceUndoMicPress: () => void;
   onQuickVoiceCommand: (commandText: string) => void;
   onToggleOutOfStock: (lineId: string) => void;
   onChangeLineQty: (lineId: string, nextQty: number) => void;
+  onRemoveLine: (lineId: string) => void;
   onSetPaymentMode: (mode: 'paid' | 'baaki' | 'custom', paidPaise?: number) => void;
   onUpdatePhone: (phone: string) => void;
+  onUpdateCustomerName: (name: string) => void;
   onConfirmBill: () => ActiveBill | null;
 }
 
@@ -52,30 +56,51 @@ export function BillSheet({
   recordingSeconds,
   visibleWordLimit,
   sheetToast,
+  stockShortages,
   onClose,
   onVoiceUndoMicPress,
   onQuickVoiceCommand,
   onToggleOutOfStock,
   onChangeLineQty,
+  onRemoveLine,
   onSetPaymentMode,
   onUpdatePhone,
+  onUpdateCustomerName,
   onConfirmBill,
 }: BillSheetProps) {
-  const [paidInput, setPaidInput] = useState('0');
+  const [paidInput, setPaidInput] = useState('0.00');
+  const [editingCustomer, setEditingCustomer] = useState(false);
+  const [customerDraft, setCustomerDraft] = useState('');
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
   const [whatsAppPreview, setWhatsAppPreview] = useState<{
     message: string;
     url: string;
     note: string;
   } | null>(null);
+  const isEditingPaidRef = useRef(false);
+  const lastBillIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!bill) {
       setWhatsAppPreview(null);
       setCopyNotice(null);
+      setEditingCustomer(false);
+      lastBillIdRef.current = null;
       return;
     }
-    setPaidInput(formatRupeesDecimal(bill.paidPaise));
+    const billChanged = lastBillIdRef.current !== bill.billId;
+    if (billChanged) {
+      lastBillIdRef.current = bill.billId;
+      isEditingPaidRef.current = false;
+      setEditingCustomer(false);
+      setCustomerDraft(bill.customerName);
+      setPaidInput(formatRupeesDecimal(bill.paidPaise));
+      return;
+    }
+    // Only resync formatted text when the user is NOT actively typing into the Paid now field
+    if (!isEditingPaidRef.current) {
+      setPaidInput(formatRupeesDecimal(bill.paidPaise));
+    }
   }, [bill?.billId, bill?.paidPaise]);
 
   if (!bill) return null;
@@ -159,9 +184,47 @@ export function BillSheet({
             <View style={styles.dragHandle} />
             <View style={styles.topRow}>
               <View style={styles.topTitleWrap}>
-                <Text style={styles.sheetTitle} numberOfLines={1}>
-                  {bill.customerName}
-                </Text>
+                {editingCustomer && !bill.confirmed ? (
+                  <View style={styles.customerEditRow}>
+                    <TextInput
+                      value={customerDraft}
+                      onChangeText={setCustomerDraft}
+                      placeholder="Customer name"
+                      placeholderTextColor={COLORS.inkMuted}
+                      autoFocus
+                      style={styles.customerEditInput}
+                      returnKeyType="done"
+                      onSubmitEditing={() => {
+                        const clean = customerDraft.trim() || 'Walk-in Customer';
+                        onUpdateCustomerName(clean);
+                        setEditingCustomer(false);
+                      }}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        const clean = customerDraft.trim() || 'Walk-in Customer';
+                        onUpdateCustomerName(clean);
+                        setEditingCustomer(false);
+                      }}
+                      style={styles.customerSaveBtn}
+                    >
+                      <Icon name="check" size={16} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    disabled={bill.confirmed}
+                    onPress={() => {
+                      setCustomerDraft(bill.customerName);
+                      setEditingCustomer(true);
+                    }}
+                  >
+                    <Text style={styles.sheetTitle} numberOfLines={1}>
+                      {bill.customerName}
+                    </Text>
+                  </Pressable>
+                )}
                 <View style={styles.statusPillRow}>
                   <View
                     style={[
@@ -170,7 +233,7 @@ export function BillSheet({
                     ]}
                   />
                   <Text style={styles.sheetSub}>
-                    {bill.confirmed ? 'Confirmed · Stock deducted' : 'Draft bill'}
+                    {bill.confirmed ? 'Confirmed · Stock deducted' : 'Draft bill · Tap name to edit'}
                   </Text>
                 </View>
               </View>
@@ -325,6 +388,13 @@ export function BillSheet({
                               </Text>
                             </View>
                           ) : null}
+                          {stockShortages[line.id] !== undefined && !bill.confirmed ? (
+                            <View style={styles.shortageChip}>
+                              <Text style={styles.shortageText}>
+                                Only {formatQty(stockShortages[line.id], line.unit)} in stock
+                              </Text>
+                            </View>
+                          ) : null}
                         </View>
 
                         <Text
@@ -368,31 +438,47 @@ export function BillSheet({
                           </Pressable>
                         </View>
 
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Toggle out of stock for ${line.name}`}
-                          disabled={bill.confirmed}
-                          onPress={() => onToggleOutOfStock(line.id)}
-                          style={[
-                            styles.oosBtn,
-                            line.outOfStock && styles.oosBtnActive,
-                            bill.confirmed && styles.qtyBtnDisabled,
-                          ]}
-                        >
-                          <Icon
-                            name={line.outOfStock ? 'undo' : 'slash'}
-                            size={14}
-                            color={line.outOfStock ? '#FFFFFF' : COLORS.danger}
-                          />
-                          <Text
+                        <View style={styles.rightItemActions}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Toggle out of stock for ${line.name}`}
+                            disabled={bill.confirmed}
+                            onPress={() => onToggleOutOfStock(line.id)}
                             style={[
-                              styles.oosText,
-                              line.outOfStock && styles.oosTextActive,
+                              styles.oosBtn,
+                              line.outOfStock && styles.oosBtnActive,
+                              bill.confirmed && styles.qtyBtnDisabled,
                             ]}
                           >
-                            {line.outOfStock ? 'Restore' : 'Out of Stock'}
-                          </Text>
-                        </Pressable>
+                            <Icon
+                              name={line.outOfStock ? 'undo' : 'slash'}
+                              size={14}
+                              color={line.outOfStock ? '#FFFFFF' : COLORS.danger}
+                            />
+                            <Text
+                              style={[
+                                styles.oosText,
+                                line.outOfStock && styles.oosTextActive,
+                              ]}
+                            >
+                              {line.outOfStock ? 'Restore' : 'Out of Stock'}
+                            </Text>
+                          </Pressable>
+
+                          {!bill.confirmed ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remove ${line.name} from bill`}
+                              onPress={() => onRemoveLine(line.id)}
+                              style={({ pressed }) => [
+                                styles.removeLineBtn,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Icon name="trash" size={16} color={COLORS.inkSecondary} />
+                            </Pressable>
+                          ) : null}
+                        </View>
                       </View>
                     </View>
                   );
@@ -456,6 +542,13 @@ export function BillSheet({
                   <TextInput
                     value={paidInput}
                     onChangeText={handleCustomPaidChange}
+                    onFocus={() => {
+                      isEditingPaidRef.current = true;
+                    }}
+                    onBlur={() => {
+                      isEditingPaidRef.current = false;
+                      setPaidInput(formatRupeesDecimal(bill.paidPaise));
+                    }}
                     editable={!bill.confirmed}
                     keyboardType="decimal-pad"
                     style={styles.paidInput}
@@ -573,6 +666,11 @@ export function BillSheet({
                 keyboardType="phone-pad"
                 style={styles.phoneInput}
               />
+              {bill.phone.trim().length > 0 && !sanitizeIndianPhone(bill.phone) ? (
+                <Text style={styles.phoneHint}>
+                  Enter a 10-digit Indian mobile number (or leave blank to pick in WhatsApp).
+                </Text>
+              ) : null}
             </View>
 
             {/* Inline WhatsApp Preview + Copy/Share fallback */}
@@ -694,6 +792,31 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: '800',
     color: COLORS.ink,
+  },
+  customerEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  customerEditInput: {
+    flex: 1,
+    minHeight: 38,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  customerSaveBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   statusPillRow: {
     flexDirection: 'row',
@@ -895,6 +1018,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.successDark,
+  },
+  shortageChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.warningSoft,
+    borderRadius: SIZES.radiusPill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 2,
+  },
+  shortageText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.warning,
+  },
+  rightItemActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  removeLineBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  phoneHint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.warning,
   },
   lineAmount: {
     fontSize: 20,

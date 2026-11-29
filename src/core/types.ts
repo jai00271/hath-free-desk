@@ -33,7 +33,7 @@ export interface MemoryMatch {
   itemName: string;
 }
 
-export type UtteranceIntent = 'order' | 'edit' | 'cancel' | 'draft_sku';
+export type UtteranceIntent = 'order' | 'edit' | 'cancel' | 'draft_sku' | 'undo' | 'query';
 export type PaymentStatus = 'paid' | 'baaki' | 'partial';
 
 export interface BillLineItem {
@@ -47,6 +47,7 @@ export interface BillLineItem {
   outOfStock: boolean;
   matchedViaMemory: boolean;
   memoryPhrase?: string;
+  removeRequested?: boolean;
 }
 
 export interface DraftSkuProposal {

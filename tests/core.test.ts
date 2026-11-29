@@ -7,11 +7,14 @@ import {
   buildWhatsAppBillMessage,
   buildWhatsAppUrl,
   confirmBillInStore,
+  getBillStockShortages,
   publishDraftSku,
   recalculateBill,
+  removeBillLine,
   sanitizeIndianPhone,
   setBillPaymentMode,
   toggleBillLineOutOfStock,
+  updateBillLineQuantity,
   upsertDraftSku,
 } from '../src/core/billing.ts';
 import type { ActiveBill } from '../src/core/types.ts';
@@ -261,5 +264,141 @@ describe('Deterministic billing, stock deduction, UPI & WhatsApp builders', () =
 
     const withoutPhone = buildWhatsAppUrl('', msg);
     assert.ok(withoutPhone.url.startsWith('https://wa.me/?text='));
+  });
+
+  it('regression: fixes M1-M12, B4, U6, U7, U11, P2 from independent QA report', () => {
+    const seed = createSeedState();
+
+    // M1: Orders starting with "arey" or "suno" must NOT be dropped as banter
+    const m1a = parseUtterance('arey ek tote dena Mehta ji ko', seed.catalog, seed.memoryRules);
+    assert.equal(m1a.intent, 'order');
+    assert.equal(m1a.customer_name, 'Mehta ji');
+    assert.equal(m1a.total_amount, 35000);
+    assert.equal(m1a.filtered_banter.length, 0);
+
+    const m1b = parseUtterance(
+      'suno, 2 cushion cover pack karo Verma ji ke liye',
+      seed.catalog,
+      seed.memoryRules,
+    );
+    assert.equal(m1b.total_amount, 56000);
+    assert.equal(m1b.customer_name, 'Verma ji');
+
+    // M2: Inline self-correction inside a new order replaces instead of summing
+    const m2 = parseUtterance('do tote nahi teen tote, Mehta ji', seed.catalog, seed.memoryRules);
+    assert.equal(m2.intent, 'order');
+    assert.equal(m2.items.length, 1);
+    assert.equal(m2.items[0].quantity, 3);
+    assert.equal(m2.total_amount, 105000);
+
+    // M3: Negation excludes negated item
+    const m3 = parseUtterance(
+      'cushion cover nahi chahiye, sirf 2 tote',
+      seed.catalog,
+      seed.memoryRules,
+    );
+    assert.equal(m3.items.length, 1);
+    assert.equal(m3.items[0].name, 'Patchwork Tote');
+    assert.equal(m3.total_amount, 70000);
+
+    // M4: Published multi-word draft SKU generates tail alias ("cookies dabba")
+    let bakerState = seed;
+    const draft = upsertDraftSku(bakerState.draftSkus, {
+      name: 'Atta Cookies Dabba',
+      pricePaise: 25000,
+      stock: 10,
+      unit: 'pc',
+    });
+    bakerState = publishDraftSku(
+      { ...bakerState, draftSkus: draft.drafts },
+      draft.draft.id,
+      'sample://cookies',
+    );
+    const m4 = parseUtterance('do cookies dabba, 300 de diye', bakerState.catalog, bakerState.memoryRules);
+    assert.equal(m4.items.length, 1);
+    assert.equal(m4.total_amount, 50000);
+    assert.equal(m4.paid_amount, 30000);
+    assert.equal(m4.baaki_amount, 20000);
+
+    // M5: "ek pouch hata do" removes that item (intent=edit, removeRequested=true) instead of cancelling bill
+    const m5 = parseUtterance('ek pouch hata do', seed.catalog, seed.memoryRules);
+    assert.equal(m5.intent, 'edit');
+    assert.equal(m5.items.length, 1);
+    assert.equal(m5.items[0].name, 'Blue Zip Pouch');
+    assert.equal(m5.items[0].removeRequested, true);
+
+    // B4: Bare "undo" and "ruko ruko" classify as undo
+    assert.equal(parseUtterance('undo', seed.catalog, seed.memoryRules).intent, 'undo');
+    assert.equal(parseUtterance('ruko ruko', seed.catalog, seed.memoryRules).intent, 'undo');
+
+    // M7 & U11 & M8: pc min qty is 1 (never 0.25), removeBillLine drops line, getBillStockShortages flags oversell
+    let testBill: ActiveBill = recalculateBill({
+      billId: 'bill-m7',
+      customerName: 'Mehta ji',
+      phone: '',
+      items: parseUtterance('1 tote aur 1 pouch', seed.catalog, seed.memoryRules).items,
+      paymentStatus: 'baaki',
+      paidPaise: 0,
+      baakiPaise: 53000,
+      totalPaise: 53000,
+      confirmed: false,
+      rawTranscript: '',
+      segments: [],
+      filteredBanter: [],
+      memoryMatches: [],
+    });
+    testBill = updateBillLineQuantity(testBill, testBill.items[0].id, 0);
+    assert.equal(testBill.items[0].quantity, 1);
+    const oversellBill = updateBillLineQuantity(testBill, testBill.items[0].id, 12);
+    assert.equal(getBillStockShortages(seed.catalog, oversellBill)[oversellBill.items[0].id], 8);
+    const removed = removeBillLine(testBill, testBill.items[1].id);
+    assert.equal(removed.items.length, 1);
+    assert.equal(removed.totalPaise, 35000);
+
+    // M9: grams, paav, saadhe teen kilo
+    const m9a = parseUtterance('cotton 250 gram', seed.catalog, seed.memoryRules);
+    assert.equal(m9a.items[0].quantity, 0.25);
+    assert.equal(m9a.total_amount, 6000);
+    const m9b = parseUtterance('paav kilo rui', seed.catalog, seed.memoryRules);
+    assert.equal(m9b.items[0].quantity, 0.25);
+    const m9c = parseUtterance('saadhe teen kilo cotton', seed.catalog, seed.memoryRules);
+    assert.equal(m9c.items[0].quantity, 3.5);
+    assert.equal(m9c.total_amount, 84000);
+
+    // M10: >100 qty, Hindi >10 (gyarah, bees), trailing qty, zero rejection
+    assert.equal(parseUtterance('150 cushion cover', seed.catalog, seed.memoryRules).items[0].quantity, 150);
+    assert.equal(parseUtterance('gyarah cushion cover', seed.catalog, seed.memoryRules).items[0].quantity, 11);
+    assert.equal(parseUtterance('bees jute box', seed.catalog, seed.memoryRules).items[0].quantity, 20);
+    assert.equal(parseUtterance('tote 3', seed.catalog, seed.memoryRules).items[0].quantity, 3);
+    assert.equal(parseUtterance('0 tote', seed.catalog, seed.memoryRules).items.length, 0);
+    assert.equal(parseUtterance('zero tote', seed.catalog, seed.memoryRules).items.length, 0);
+
+    // M11: price question does not create a bill
+    const m11 = parseUtterance('pouch ka rate kya hai', seed.catalog, seed.memoryRules);
+    assert.equal(m11.intent, 'query');
+    assert.equal(m11.total_amount, 0);
+
+    // M12: "500 rupaye diye" and "UPI se payment ho gaya"
+    const m12a = parseUtterance('teen tote, 500 rupaye diye', seed.catalog, seed.memoryRules);
+    assert.equal(m12a.paid_amount, 50000);
+    assert.equal(m12a.baaki_amount, 55000);
+    const m12b = parseUtterance('ek pouch, UPI se payment ho gaya', seed.catalog, seed.memoryRules);
+    assert.equal(m12b.payment_status, 'paid');
+    assert.equal(m12b.baaki_amount, 0);
+
+    // U6: Honorifics & filler word exclusion
+    assert.equal(parseUtterance('Gupta aunty ke liye ek tote', seed.catalog, seed.memoryRules).customer_name, 'Gupta aunty');
+    assert.equal(parseUtterance('theek hai ji ek tote', seed.catalog, seed.memoryRules).customer_name, null);
+    assert.equal(parseUtterance('Achha ji ek tote', seed.catalog, seed.memoryRules).customer_name, null);
+
+    // U7: Strict Indian 10-digit phone normalization
+    assert.equal(sanitizeIndianPhone('091-98200-12345'), '9820012345');
+    assert.equal(sanitizeIndianPhone('0091 98200 12345'), '9820012345');
+    assert.equal(sanitizeIndianPhone('98200123456'), '');
+    assert.equal(sanitizeIndianPhone('+1 415 555 0100'), '');
+
+    // P2: Preserve acronym ORS in Draft SKU title casing
+    const p2 = parseUtterance('Naya item save karo, ORS packet 21.50 rupaye, 10 piece', seed.catalog, seed.memoryRules);
+    assert.equal(p2.draft_sku?.name, 'ORS Packet');
   });
 });

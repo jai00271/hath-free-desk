@@ -20,6 +20,12 @@ interface Span {
 const BANTER_CUE_REGEX =
   /\b(arey|arre|sun|suno|peeche\s+rakh|rakh\s+de|thaan|chai|pankha|darwaza|kiran)\b/i;
 
+const STRONG_SIDETALK_ACTION_REGEX =
+  /\b(peeche\s+rakh|rakh\s+de|thaan|chai\s+le\s+aa|pankha|darwaza|kiran)\b/i;
+
+const ORDER_VERB_REGEX =
+  /\b(bill|bana\s+do|pack\s+karo|dena|de\s+do|dijiye|bhej\s+do|jod\s+do|chahiye|laga\s+do|rakh\s+dena)\b/i;
+
 const MULTI_WORD_NUMBERS: Array<[RegExp, string]> = [
   [/\bteen\s+sau\s+pachas\b/gi, '350'],
   [/\b(?:char|chaar)\s+sau\s+pachas\b/gi, '450'],
@@ -38,14 +44,20 @@ const MULTI_WORD_NUMBERS: Array<[RegExp, string]> = [
   [/\bsaat\s+sau\b/gi, '700'],
   [/\baath\s+sau\b/gi, '800'],
   [/\bnau\s+sau\b/gi, '900'],
+  [/\b(?:saadhe|sadhe)\s+teen\s+(?:kilo|kg)\b/gi, '3.5 kg'],
+  [/\b(?:saadhe|sadhe)\s+(?:char|chaar)\s+(?:kilo|kg)\b/gi, '4.5 kg'],
+  [/\b(?:saadhe|sadhe)\s+(?:paanch|panch)\s+(?:kilo|kg)\b/gi, '5.5 kg'],
+  [/\b(?:saadhe|sadhe)\s+do\s+(?:kilo|kg)\b/gi, '2.5 kg'],
+  [/\b(?:saadhe|sadhe)\s+ek\s+(?:kilo|kg)\b/gi, '1.5 kg'],
   [/\b(?:dedh)\s+(?:kilo|kg)\b/gi, '1.5 kg'],
   [/\b(?:aadha|adha|half)\s+(?:kilo|kg)\b/gi, '0.5 kg'],
-  [/\b(?:ek\s+)?(?:pao|pav)(?:\s+(?:kilo|kg))?\b/gi, '0.25 kg'],
+  [/\b(?:ek\s+)?(?:pao|pav|paav)(?:\s+(?:kilo|kg))?\b/gi, '0.25 kg'],
   [/\b(?:sawa)\s+(?:kilo|kg)\b/gi, '1.25 kg'],
   [/\b(?:dhai)\s+(?:kilo|kg)\b/gi, '2.5 kg'],
 ];
 
 const SINGLE_WORD_NUMBERS: Array<[RegExp, string]> = [
+  [/\b(?:zero|shunya)\b/gi, '0'],
   [/\bek\b/gi, '1'],
   [/\bdo\b(?!\s*$)/gi, '2'],
   [/\bteen\b/gi, '3'],
@@ -56,7 +68,55 @@ const SINGLE_WORD_NUMBERS: Array<[RegExp, string]> = [
   [/\baath\b/gi, '8'],
   [/\bnau\b/gi, '9'],
   [/\bdas\b/gi, '10'],
+  [/\b(?:gyarah|gyara)\b/gi, '11'],
+  [/\b(?:barah|bara)\b/gi, '12'],
+  [/\b(?:terah|tera)\b/gi, '13'],
+  [/\b(?:chaudah|chauda)\b/gi, '14'],
+  [/\b(?:pandrah|pandra)\b/gi, '15'],
+  [/\b(?:solah|sola)\b/gi, '16'],
+  [/\bbees\b/gi, '20'],
+  [/\b(?:pachis|pachees)\b/gi, '25'],
+  [/\btees\b/gi, '30'],
+  [/\b(?:chalis|chaalis)\b/gi, '40'],
+  [/\bpachas\b/gi, '50'],
 ];
+
+const NON_NAME_WORDS = new Set([
+  'haan',
+  'hai',
+  'theek',
+  'thik',
+  'achha',
+  'accha',
+  'acha',
+  'ji',
+  'ok',
+  'okay',
+  'bhaiya',
+  'didi',
+  'aap',
+  'naya',
+  'nahi',
+  'ruko',
+  'arey',
+  'arre',
+  'sun',
+  'suno',
+  'sirf',
+  'aur',
+  'ek',
+  'do',
+  'teen',
+  'char',
+  'paanch',
+  'bill',
+  'paisa',
+  'paise',
+  'udhaar',
+  'baaki',
+  'paid',
+  'cancel',
+]);
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -67,7 +127,13 @@ function titleCase(text: string): string {
     .trim()
     .split(/\s+/)
     .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .map((word) => {
+      // Preserve short all-caps acronyms like ORS, LED, USB
+      if (word.length >= 2 && word.length <= 4 && word === word.toUpperCase() && /[A-Z]/.test(word)) {
+        return word;
+      }
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
     .join(' ');
 }
 
@@ -93,18 +159,23 @@ export function stripBanter(rawText: string): {
     }
   }
 
-  // 1b. Non-ellipsis standalone side-talk clauses starting with banter triggers ("arey ...", "sun ...")
-  const inlineAside =
-    /\b(?:arey|arre|suno|sun)\b[^.!?…;]*(?:peeche\s+rakh(?:\s+de)?|rakh\s+de|chai\s+le\s+aa|darwaza\s+band|pankha\s+chala)?[^.!?…;]*/gi;
+  // 1b. Non-ellipsis standalone side-talk clauses ONLY when they carry a real side-talk action
+  // and NOT a customer order verb (so "arey ek tote dena Mehta ji ko" is never dropped!).
+  const inlineAside = /\b(?:arey|arre|suno|sun)\b[^.!?…;]*/gi;
   while ((match = inlineAside.exec(rawText)) !== null) {
     const candidate = { start: match.index, end: match.index + match[0].length };
     if (banterSpans.some((s) => overlaps(s, candidate))) continue;
-    // Stop before an explicit order continuation like "aur ... jod do"
     const snippet = match[0];
-    const orderSplit = snippet.search(/\b(?:aur|phir)\s+(?:ek|do|teen|char|paanch|aadha|dedh|pao|\d)/i);
+    const orderSplit = snippet.search(
+      /\b(?:aur|phir)\s+(?:ek|do|teen|char|paanch|aadha|dedh|pao|paav|\d)/i,
+    );
     const endIdx = orderSplit > 0 ? match.index + orderSplit : candidate.end;
     const trimmed = rawText.slice(match.index, endIdx).trim();
-    if (trimmed && BANTER_CUE_REGEX.test(trimmed)) {
+    if (
+      trimmed &&
+      STRONG_SIDETALK_ACTION_REGEX.test(trimmed) &&
+      !ORDER_VERB_REGEX.test(trimmed)
+    ) {
       banterSpans.push({ start: match.index, end: endIdx });
     }
   }
@@ -147,15 +218,66 @@ export function stripBanter(rawText: string): {
   return { cleanText, filteredBanter, rawSegments };
 }
 
+function hasAnyKnownItemMention(
+  normalizedText: string,
+  catalog: CatalogItem[],
+  memoryRules: ShopMemoryRule[],
+): boolean {
+  for (const rule of memoryRules) {
+    const phrase = normalizeHinglishNumbers(rule.phrase);
+    if (new RegExp(`\\b${escapeRegex(phrase)}\\b`, 'i').test(normalizedText)) {
+      return true;
+    }
+  }
+  for (const item of catalog) {
+    const names = [item.name, ...item.aliases];
+    for (const alias of names) {
+      if (new RegExp(`\\b${escapeRegex(alias)}\\b`, 'i').test(normalizedText)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Stage 2: Classify user intent.
-export function classifyIntent(cleanText: string): UtteranceIntent {
+export function classifyIntent(
+  cleanText: string,
+  catalog: CatalogItem[] = [],
+  memoryRules: ShopMemoryRule[] = [],
+): UtteranceIntent {
+  const normalized = normalizeHinglishNumbers(cleanText);
+  const mentionsItem = hasAnyKnownItemMention(normalized, catalog, memoryRules);
+
+  // Price inquiry (never create a bill for "pouch ka rate kya hai")
   if (
-    /\b(cancel\s+karo|cancel\s+kar\s+do|bill\s+cancel|hata\s+do|rehne\s+do|rehnedo|mat\s+banao)\b/i.test(
+    /\b(rate\s+kya|kya\s+rate|kitne\s+ka|kya\s+price|price\s+kya|bhav\s+kya|how\s+much)\b/i.test(
       cleanText,
     )
   ) {
+    return 'query';
+  }
+
+  // Explicit bill cancel (hata do cancels bill ONLY when no specific item is named)
+  if (
+    /\b(cancel\s+karo|cancel\s+kar\s+do|bill\s+cancel|bill\s+hata\s+do|rehne\s+do|rehnedo|mat\s+banao)\b/i.test(
+      cleanText,
+    ) ||
+    (/\bhata\s+do\b/i.test(cleanText) && !mentionsItem)
+  ) {
     return 'cancel';
   }
+
+  // Bare voice undo ("undo", "undo karo", "ruko ruko") when no item edit is named
+  if (
+    (/^\s*(?:undo(?:\s+karo)?|wapas\s+karo|peeche\s+karo|ruko(?:\s+ruko)?)\s*[.!?]*\s*$/i.test(
+      cleanText,
+    ) ||
+      (/\bundo\b/i.test(cleanText) && !mentionsItem))
+  ) {
+    return 'undo';
+  }
+
   if (
     /\b(naya\s+item|new\s+item|new\s+sku|draft\s+sku|item\s+save\s+karo|photo\s+baad\s+mein)\b/i.test(
       cleanText,
@@ -163,15 +285,23 @@ export function classifyIntent(cleanText: string): UtteranceIntent {
   ) {
     return 'draft_sku';
   }
+
+  // Item removal ("ek pouch hata do" / "pouch nikal do")
+  if (mentionsItem && /\b(hata\s+do|nikal\s+do|remove\s+karo)\b/i.test(cleanText)) {
+    return 'edit';
+  }
+
+  // Explicit edit commands ("Ruko, do nahi ek patchwork bag karo", "badal do", "change karo")
   if (
-    /\b(ruko|undo)\b/i.test(cleanText) ||
-    /\b(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\s+nahi\s+(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\b/i.test(
+    /\b(ruko|ki\s+jagah|badal\s+do|change\s+karo)\b/i.test(cleanText) ||
+    (/\b(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\s+nahi\s+(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\b/i.test(
       cleanText,
-    ) ||
-    /\b(?:ki\s+jagah|badal\s+do|change\s+karo)\b/i.test(cleanText)
+    ) &&
+      /\bkaro\b/i.test(cleanText))
   ) {
     return 'edit';
   }
+
   return 'order';
 }
 
@@ -181,60 +311,116 @@ export function normalizeHinglishNumbers(text: string): string {
   for (const [pattern, replacement] of MULTI_WORD_NUMBERS) {
     out = out.replace(pattern, replacement);
   }
-  // Protect Hindi verb "bana do", "rakh do", "bhej do", "jod do", "kar do", "de do" from turning "do" into "2".
+  // Protect Hindi verb "bana do", "rakh do", "bhej do", "jod do", "kar do", "de do", "hata do"
   out = out.replace(
-    /\b(bana|rakh|bhej|jod|kar|de|badal|hata|nikal|likh|save)\s+do\b/gi,
+    /\b(bana|rakh|bhej|jod|kar|de|badal|hata|nikal|likh|save|rehne)\s+do\b/gi,
     '$1 __VERB_DO__',
   );
   for (const [pattern, replacement] of SINGLE_WORD_NUMBERS) {
     out = out.replace(pattern, replacement);
   }
   out = out.replace(/__VERB_DO__/g, 'do');
+
+  // Support "saadhe <N> kilo/kg" (e.g. "saadhe 3 kilo" -> "3.5 kg")
+  out = out.replace(
+    /\b(?:saadhe|sadhe)\s+(\d+)\s*(?:kilo|kg)\b/gi,
+    (_m, n) => `${parseInt(n, 10) + 0.5} kg`,
+  );
+
+  // Convert grams to kg ("250 gram" / "250gm" / "500 g" -> "0.25 kg" / "0.5 kg")
+  out = out.replace(
+    /\b(\d+(?:\.\d+)?)\s*(?:grams|gram|gms|gm|g)\b/gi,
+    (_m, n) => {
+      const kg = Math.round((parseFloat(n) / 1000) * 1000) / 1000;
+      return `${kg} kg`;
+    },
+  );
+
   out = out.replace(/\b(\d+(?:\.\d+)?)\s*kilo\b/gi, '$1 kg');
   return out.replace(/\s+/g, ' ').trim();
 }
 
+// Strip negated item phrases ("cushion cover nahi chahiye") and superseded self-corrections
+// ("2 tote nahi 3 tote" -> "3 tote") before item matching.
+function resolveNegationsAndInlineCorrections(normalizedText: string): string {
+  let out = normalizedText;
+
+  // 1. Strip negated clauses like "cushion cover nahi chahiye" / "2 pouch mat dena"
+  out = out.replace(
+    /(?:^|[,.;]|\baur\b)\s*[^,.;!?]*?\b(?:nahi\s+(?:chahiye|lena|rakhna|bhejna|jodna)|mat\s+(?:dena|rakhna|bhejna|jodna|laga))\b/gi,
+    ' ',
+  );
+
+  // 2. Inline self-corrections within an order: "2 tote nahi 3 tote" -> "3 tote"
+  out = out.replace(
+    /\b\d+(?:\.\d+)?\s+(?:kg|pc|piece|pieces)?\s*[a-z][a-z\s-]{0,24}?\s+nahi\s+(?=\d+(?:\.\d+)?\b)/gi,
+    '',
+  );
+
+  // 3. Compact correction: "2 nahi 3 tote" -> "3 tote"
+  out = out.replace(/\b\d+(?:\.\d+)?\s+nahi\s+(?=\d+(?:\.\d+)?\b)/gi, '');
+
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 function extractCustomerName(cleanText: string, fallbackName?: string | null): string | null {
-  const honorific = /\b([A-Z][a-z]{1,18})\s+ji\b/i.exec(cleanText);
-  if (honorific) {
-    const candidate = honorific[1].toLowerCase();
-    if (!['haan', 'ji', 'bhaiya', 'didi', 'aap', 'naya'].includes(candidate)) {
-      return `${titleCase(honorific[1])} ji`;
+  const rx = /\b([A-Za-z]{2,18})\s+(ji|aunty|uncle|bhai|behen|madam|sir)\b/gi;
+  let match: RegExpExecArray | null;
+  while ((match = rx.exec(cleanText)) !== null) {
+    const candidate = match[1].toLowerCase();
+    if (!NON_NAME_WORDS.has(candidate)) {
+      const honorific = match[2].toLowerCase();
+      return `${titleCase(match[1])} ${honorific}`;
     }
   }
   return fallbackName ?? null;
 }
 
-function extractLeadingQuantity(
+function extractQuantityForMatch(
   normalizedText: string,
   matchStart: number,
-  unit: ItemUnit,
+  matchEnd: number,
   isEditIntent: boolean,
-): { quantity: number; usedSpan?: Span } {
+): { quantity: number; explicitZero: boolean } {
   const prefix = normalizedText.slice(Math.max(0, matchStart - 45), matchStart);
 
-  // For edit phrases like "2 nahi 1 patchwork bag", pick the replacement number (1).
   if (isEditIntent) {
     const correction = /(\d+(?:\.\d+)?)\s+nahi\s+(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\s*$/i.exec(
       prefix,
     );
     if (correction) {
-      return { quantity: parseFloat(correction[2]) };
+      const value = parseFloat(correction[2]);
+      return { quantity: value, explicitZero: value === 0 };
     }
   }
 
   // Ignore price descriptors like "350 wale" without discarding later quantities.
-  const cleanedPrefix = prefix.replace(/\d+(?:\.\d+)?\s*(?:wale|wali|waale|waali|rupaye|rs)\b/gi, '');
+  const cleanedPrefix = prefix.replace(
+    /\d+(?:\.\d+)?\s*(?:wale|wali|waale|waali|rupaye|rupaiye|rs)\b/gi,
+    '',
+  );
   const qtyRegex = /(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\s*(?:ka|ke|ki)?\s*$/i;
   const qtyMatch = qtyRegex.exec(cleanedPrefix);
   if (qtyMatch) {
     const value = parseFloat(qtyMatch[1]);
-    if (Number.isFinite(value) && value > 0 && value < 100) {
-      return { quantity: value };
+    if (Number.isFinite(value) && value >= 0 && value <= 1000) {
+      return { quantity: value, explicitZero: value === 0 };
     }
   }
 
-  return { quantity: unit === 'kg' ? 1 : 1 };
+  // Fallback: check immediate trailing quantity like "cotton 0.25 kg" or "tote 3"
+  const suffix = normalizedText.slice(matchEnd, Math.min(normalizedText.length, matchEnd + 28));
+  const trailingMatch = /^\s+(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\b(?!\s*(?:wale|wali|waale|waali|rupaye|rupaiye|rs|de\s+diye|diye|paid|cash))/i.exec(
+    suffix,
+  );
+  if (trailingMatch) {
+    const value = parseFloat(trailingMatch[1]);
+    if (Number.isFinite(value) && value >= 0 && value <= 1000) {
+      return { quantity: value, explicitZero: value === 0 };
+    }
+  }
+
+  return { quantity: 1, explicitZero: false };
 }
 
 function detectPaymentStatus(
@@ -246,13 +432,13 @@ function detectPaymentStatus(
       normalizedText,
     );
   const completedPaid =
-    /\b(upi\s+kar\s+diye|kar\s+diye|kar\s+diya|bhej\s+diye|bhej\s+diya|de\s+diye|de\s+diya|abhi\s+pay|paid|mil\s+gaye)\b/i.test(
+    /\b(upi\s+kar\s+diye|kar\s+diye|kar\s+diya|bhej\s+diye|bhej\s+diya|de\s+diye|de\s+diya|abhi\s+pay|paid|mil\s+gaye|payment\s+ho\s+gaya|upi\s+ho\s+gaya|pay\s+ho\s+gaya)\b/i.test(
       normalizedText,
     );
 
-  // Check explicit partial payment like "500 de diye" or "200 paid"
+  // Explicit partial payment like "500 de diye", "500 rupaye diye", "200 cash diye", "300 paid"
   const partialMatch =
-    /\b(\d+(?:\.\d+)?)\s*(?:rs|rupaye|rupaiye)?\s*(?:abhi\s+)?(?:de\s+diye|de\s+diya|kar\s+diye|kar\s+diya|paid|cash)\b/i.exec(
+    /\b(\d+(?:\.\d+)?)\s*(?:rs\.?|rupaye|rupaiye)?\s*(?:abhi\s+)?(?:(?:de|kar|cash)\s+(?:diye|diya)|diye|diya|paid|cash)\b/i.exec(
       normalizedText,
     );
   if (partialMatch && !/\b(?:wale|wali|waale|rupaye\s+wala)\b/i.test(partialMatch[0])) {
@@ -297,16 +483,18 @@ function parseDraftSku(normalizedText: string): {
     .replace(/\bphoto\s+baad\s+mein.*$/i, '')
     .trim();
 
-  // Extract price (e.g. "400 rupaye", "rs 400", "400/-")
+  // Extract price (e.g. "400 rupaye", "rs 400", "400/-", "650/kg")
   let pricePaise = 0;
+  let unit: ItemUnit = 'pc';
   const priceMatch =
-    /\b(?:rs\.?\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupaye|rupaiye|rs\.?|\/-))\b/i.exec(
+    /\b(?:rs\.?\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupaye|rupaiye|rs\.?|\/-))(?:\s*(?:\/|per\s+)?(kg|kilo))?\b/i.exec(
       working,
     );
   if (priceMatch) {
     const rupees = parseFloat(priceMatch[1] ?? priceMatch[2]);
     if (Number.isFinite(rupees) && rupees > 0) {
       pricePaise = Math.round(rupees * 100);
+      if (priceMatch[3]) unit = 'kg';
       working = (
         working.slice(0, priceMatch.index) +
         ' ' +
@@ -319,7 +507,6 @@ function parseDraftSku(normalizedText: string): {
 
   // Extract stock & unit (e.g. "5 piece", "2 kg")
   let stock = 1;
-  let unit: ItemUnit = 'pc';
   const stockMatch = /\b(\d+(?:\.\d+)?)\s*(piece|pieces|pcs|pc|kg|kilo)\b/i.exec(working);
   if (stockMatch) {
     stock = parseFloat(stockMatch[1]);
@@ -415,15 +602,19 @@ export function parseUtterance(
   const { cleanText, filteredBanter, rawSegments } = stripBanter(rawText);
 
   // Stage 2: Classify intent
-  const intent = classifyIntent(cleanText);
+  const intent = classifyIntent(cleanText, catalog, memoryRules);
 
   // Stage 3: Normalize Hinglish numbers & units
-  const normalizedText = normalizeHinglishNumbers(cleanText);
+  const normalizedBase = normalizeHinglishNumbers(cleanText);
+  const normalizedText =
+    intent === 'order'
+      ? resolveNegationsAndInlineCorrections(normalizedBase)
+      : normalizedBase;
 
   const customerName = extractCustomerName(cleanText, options?.fallbackCustomerName);
   const ambiguityFlags: string[] = [];
 
-  if (intent === 'cancel') {
+  if (intent === 'cancel' || intent === 'undo') {
     return {
       raw_text: rawText,
       clean_text: cleanText,
@@ -442,7 +633,7 @@ export function parseUtterance(
   }
 
   if (intent === 'draft_sku') {
-    const { proposal, ambiguityFlags: draftFlags } = parseDraftSku(normalizedText);
+    const { proposal, ambiguityFlags: draftFlags } = parseDraftSku(normalizedBase);
     return {
       raw_text: rawText,
       clean_text: cleanText,
@@ -467,6 +658,8 @@ export function parseUtterance(
   const memoryMatches: MemoryMatch[] = [];
   const matchedLines: Array<{ pos: number; line: BillLineItem }> = [];
   const isEditIntent = intent === 'edit';
+  const isRemoveEdit =
+    isEditIntent && /\b(hata\s+do|nikal\s+do|remove\s+karo)\b/i.test(cleanText);
 
   const sortedMemory = [...memoryRules].sort(
     (a, b) => b.phrase.length - a.phrase.length,
@@ -484,7 +677,6 @@ export function parseUtterance(
       const span = { start: m.index, end: endIdx };
       if (consumedSpans.some((c) => overlaps(c, span))) continue;
 
-      // Consume trailing descriptor like "wala pouch" if it echoes an alias of the same item.
       const tail = normalizedText.slice(endIdx);
       const trailingDescriptor = /^\s+(?:wala|wali|waala|waali)\s+([a-z0-9-]+)/i.exec(tail);
       if (trailingDescriptor) {
@@ -504,12 +696,17 @@ export function parseUtterance(
         itemName: catalogItem.name,
       });
 
-      const { quantity } = extractLeadingQuantity(
+      const { quantity, explicitZero } = extractQuantityForMatch(
         normalizedText,
         m.index,
-        catalogItem.unit,
+        endIdx,
         isEditIntent,
       );
+
+      if (explicitZero && !isEditIntent) {
+        ambiguityFlags.push(`Ignored zero quantity for ${catalogItem.name}`);
+        continue;
+      }
 
       matchedLines.push({
         pos: m.index,
@@ -517,19 +714,22 @@ export function parseUtterance(
           id: `line-${catalogItem.id}-${matchedLines.length + 1}`,
           itemId: catalogItem.id,
           name: catalogItem.name,
-          quantity,
+          quantity: isRemoveEdit ? 0 : quantity,
           unit: catalogItem.unit,
           unitPricePaise: catalogItem.pricePaise,
-          lineTotalPaise: computeLineTotalPaise(quantity, catalogItem.pricePaise),
+          lineTotalPaise: isRemoveEdit
+            ? 0
+            : computeLineTotalPaise(quantity, catalogItem.pricePaise),
           outOfStock: false,
           matchedViaMemory: true,
           memoryPhrase: rule.phrase,
+          removeRequested: isRemoveEdit,
         },
       });
     }
   }
 
-  // Build longest-alias-first lookup for catalog matching on unconsumed text
+  // Longest-alias-first catalog matching on unconsumed spans
   const aliasCandidates: Array<{ alias: string; item: CatalogItem }> = [];
   for (const item of catalog) {
     const uniqueAliases = new Set([
@@ -550,12 +750,17 @@ export function parseUtterance(
       if (consumedSpans.some((c) => overlaps(c, span))) continue;
 
       consumedSpans.push(span);
-      const { quantity } = extractLeadingQuantity(
+      const { quantity, explicitZero } = extractQuantityForMatch(
         normalizedText,
         m.index,
-        item.unit,
+        span.end,
         isEditIntent,
       );
+
+      if (explicitZero && !isEditIntent) {
+        ambiguityFlags.push(`Ignored zero quantity for ${item.name}`);
+        continue;
+      }
 
       matchedLines.push({
         pos: m.index,
@@ -563,12 +768,15 @@ export function parseUtterance(
           id: `line-${item.id}-${matchedLines.length + 1}`,
           itemId: item.id,
           name: item.name,
-          quantity,
+          quantity: isRemoveEdit ? 0 : quantity,
           unit: item.unit,
           unitPricePaise: item.pricePaise,
-          lineTotalPaise: computeLineTotalPaise(quantity, item.pricePaise),
+          lineTotalPaise: isRemoveEdit
+            ? 0
+            : computeLineTotalPaise(quantity, item.pricePaise),
           outOfStock: false,
           matchedViaMemory: false,
+          removeRequested: isRemoveEdit,
         },
       });
     }
@@ -587,6 +795,7 @@ export function parseUtterance(
         lineTotalPaise: computeLineTotalPaise(nextQty, existing.unitPricePaise),
         matchedViaMemory: existing.matchedViaMemory || line.matchedViaMemory,
         memoryPhrase: existing.memoryPhrase ?? line.memoryPhrase,
+        removeRequested: existing.removeRequested || line.removeRequested,
       });
     } else {
       mergedByItemId.set(line.itemId, line);
@@ -594,13 +803,32 @@ export function parseUtterance(
   }
 
   const items = Array.from(mergedByItemId.values());
-  if (items.length === 0) {
+  const segments = annotateMemorySegments(rawSegments, memoryMatches);
+
+  if (intent === 'query') {
+    return {
+      raw_text: rawText,
+      clean_text: cleanText,
+      customer_name: customerName,
+      items,
+      filtered_banter: filteredBanter,
+      memory_matches: memoryMatches,
+      payment_status: 'baaki',
+      paid_amount: 0,
+      baaki_amount: 0,
+      total_amount: 0,
+      intent,
+      ambiguity_flags: ambiguityFlags,
+      segments,
+    };
+  }
+
+  if (items.length === 0 && ambiguityFlags.length === 0) {
     ambiguityFlags.push('No matching catalog or Shop Memory item found');
   }
 
   const totalPaise = items.reduce((sum, item) => sum + item.lineTotalPaise, 0);
   const payment = detectPaymentStatus(normalizedText, totalPaise);
-  const segments = annotateMemorySegments(rawSegments, memoryMatches);
 
   return {
     raw_text: rawText,

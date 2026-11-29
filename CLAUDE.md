@@ -13,3 +13,5 @@ Read and follow [`AGENTS.md`](./AGENTS.md) as the single source of truth for **H
    - Draft SKUs ("Add photo later") publishable once a photo is attached.
 4. **Update [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md)** when claiming a task, modifying shared contracts, or finishing a PR.
 5. **Never commit secrets** (`.env`, API keys, tokens). Keep `.env.example` updated instead.
+6. **Follow Ponytail (minimal, non-over-engineered code):** Read [`.agents/rules/ponytail.md`](./.agents/rules/ponytail.md) (or install the full Claude Code plugin via `/plugin marketplace add DietrichGebert/ponytail` then `/plugin install ponytail@ponytail`).
+

@@ -22,6 +22,7 @@ Use this board to coordinate parallel work across **Antigravity**, **Claude Code
 | Date | Decision / Contract | Owner | Reference |
 | :--- | :--- | :--- | :--- |
 | 2026-11-29 | Initialized multi-agent repo structure (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`) | Jai (Antigravity) | `AGENTS.md` |
+| 2026-11-29 | Added Ponytail (`DietrichGebert/ponytail`) skills & rules across Antigravity (`.agents/`), Cursor (`.cursor/rules/`), and Claude (`CLAUDE.md`) | Jai (Antigravity) | `.agents/skills/ponytail/SKILL.md` |
 
 ---
 
@@ -30,3 +31,4 @@ Use this board to coordinate parallel work across **Antigravity**, **Claude Code
 | Task | Owner & Agent | PR / Commit | Handoff Notes |
 | :--- | :--- | :--- | :--- |
 | Repository bootstrap & multi-agent setup | Jai (Antigravity) | Initial commit | Base context & collaboration rules in place; awaiting technical prompt to scaffold app & update `AGENTS.md` §4. |
+

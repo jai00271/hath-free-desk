@@ -63,7 +63,7 @@ export function LiveWorkbenchTab({
   onJumpToInventory,
 }: LiveWorkbenchTabProps) {
   const [typedText, setTypedText] = useState('');
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const hasActiveTranscript = isRecording || segments.length > 0;
 
   // On small mobile screens, bring active transcript & status into view immediately.

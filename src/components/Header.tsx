@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { formatRupeesDecimal } from '../core/billing';
 import { Icon } from './Icons';
+import type { MeasurableViewRef } from './GuidedSpotlight';
 import { COLORS, SHADOWS, SIZES } from './theme';
 
 export type ActiveTab = 'workbench' | 'inventory';
@@ -21,10 +22,13 @@ interface HeaderProps {
   upiId: string;
   activeTab: ActiveTab;
   draftSkuCount: number;
+  kpiRef?: MeasurableViewRef;
+  catalogTabRef?: MeasurableViewRef;
   onSelectTab: (tab: ActiveTab) => void;
   onUpdateUpiId: (nextUpi: string) => void;
   onResetDemo: () => void;
   onMicPillPress: () => void;
+  onStartTour: () => void;
 }
 
 export function Header({
@@ -36,10 +40,13 @@ export function Header({
   upiId,
   activeTab,
   draftSkuCount,
+  kpiRef,
+  catalogTabRef,
   onSelectTab,
   onUpdateUpiId,
   onResetDemo,
   onMicPillPress,
+  onStartTour,
 }: HeaderProps) {
   const [editingUpi, setEditingUpi] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -54,49 +61,53 @@ export function Header({
 
   return (
     <View style={styles.wrapper}>
-      {/* Top WhatsApp Business / PhonePe Business style emerald header */}
       <View style={styles.topSection}>
         <View style={styles.brandRow}>
           <View style={styles.shopEmblem}>
-            <Text style={styles.shopEmblemText}>A</Text>
+            <Icon name="mic" size={19} color="#FFFFFF" strokeWidth={2.2} />
           </View>
           <View style={styles.titleBlock}>
-            <Text style={styles.storeName} numberOfLines={1}>
-              {storeName}
+            <Text style={styles.appTitle} numberOfLines={1}>
+              Hath-Free Desk
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                isRecording ? 'Stop microphone recording' : 'Microphone is off'
-              }
-              onPress={onMicPillPress}
-              style={({ pressed }) => [
-                styles.micBadge,
-                isRecording && styles.micBadgeLive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View
-                style={[
-                  styles.statusDot,
-                  isRecording ? styles.statusDotLive : styles.statusDotOff,
-                ]}
-              />
-              <Icon
-                name={isRecording ? 'mic' : 'mic-off'}
-                size={12}
-                color="#FFFFFF"
-                strokeWidth={2.3}
-              />
-              <Text style={styles.micBadgeText} numberOfLines={1}>
-                {isRecording
-                  ? `Mic Live (${recordingSeconds}s/10s)`
-                  : 'Mic Off - Tap to Talk'}
-              </Text>
-            </Pressable>
+            <Text style={styles.appSubtitle} numberOfLines={1}>
+              Hands-free voice billing
+            </Text>
           </View>
 
           <View style={styles.topActions}>
+            {isRecording ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Stop microphone recording"
+                onPress={onMicPillPress}
+                style={({ pressed }) => [
+                  styles.livePill,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.liveDot} />
+                <Text style={styles.livePillText}>{recordingSeconds}s</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Highlight key parts of this screen"
+                onPress={() => {
+                  setEditingUpi(false);
+                  setConfirmingReset(false);
+                  onStartTour();
+                }}
+                style={({ pressed }) => [
+                  styles.guidePill,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon name="help" size={15} color="#FFFFFF" strokeWidth={2.2} />
+                <Text style={styles.guidePillText}>Guide</Text>
+              </Pressable>
+            )}
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Edit UPI ID"
@@ -111,7 +122,7 @@ export function Header({
                 pressed && styles.pressed,
               ]}
             >
-              <Icon name="qr" size={17} color="#FFFFFF" />
+              <Icon name="qr" size={16} color="#FFFFFF" />
             </Pressable>
 
             <Pressable
@@ -127,15 +138,14 @@ export function Header({
                 pressed && styles.pressed,
               ]}
             >
-              <Icon name="refresh" size={17} color="#FFFFFF" />
+              <Icon name="refresh" size={16} color="#FFFFFF" />
             </Pressable>
           </View>
         </View>
 
-        {/* Inline UPI ID editor */}
         {editingUpi ? (
           <View style={styles.upiEditorCard}>
-            <Text style={styles.upiEditorLabel}>Shop UPI ID (for offline QR)</Text>
+            <Text style={styles.upiEditorLabel}>Shop UPI ID (for offline ₹0-fee QR)</Text>
             <View style={styles.upiEditorRow}>
               <TextInput
                 value={upiDraft}
@@ -163,11 +173,10 @@ export function Header({
           </View>
         ) : null}
 
-        {/* Inline Reset Demo confirmation guard so one stray tap cannot wipe the day's books */}
         {confirmingReset ? (
           <View style={styles.upiEditorCard}>
             <Text style={styles.upiEditorLabel}>
-              Reset demo? This clears today's totals and restores seeded stock & memory.
+              Reset demo? This clears today's totals and restores sample stock & nicknames.
             </Text>
             <View style={styles.upiEditorRow}>
               <Pressable
@@ -198,16 +207,16 @@ export function Header({
           </View>
         ) : null}
 
-        {/* PhonePe / Khatabook style twin Today KPI cards */}
-        <View style={styles.kpiRow}>
+        {/* Deterministic Daily Ledger Strip (bilingual for instant global + local clarity) */}
+        <View ref={kpiRef} collapsable={false} style={styles.kpiRow}>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Today Paid</Text>
+            <Text style={styles.kpiLabel}>Paid Today</Text>
             <Text style={styles.kpiValuePaid} numberOfLines={1}>
               ₹{formatRupeesDecimal(todayPaidPaise)}
             </Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Today Baaki</Text>
+            <Text style={styles.kpiLabel}>Due (Baaki)</Text>
             <Text style={styles.kpiValueBaaki} numberOfLines={1}>
               ₹{formatRupeesDecimal(todayBaakiPaise)}
             </Text>
@@ -215,7 +224,7 @@ export function Header({
         </View>
       </View>
 
-      {/* WhatsApp-style integrated underline tab bar (saves 62px vertical space!) */}
+      {/* Clean integrated underline tabs */}
       <View style={styles.tabRow}>
         <Pressable
           accessibilityRole="tab"
@@ -226,7 +235,7 @@ export function Header({
           <View style={styles.tabLabelWrap}>
             <Icon
               name="mic"
-              size={16}
+              size={15}
               color={activeTab === 'workbench' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
             />
             <Text
@@ -235,7 +244,7 @@ export function Header({
                 activeTab === 'workbench' && styles.tabTextActive,
               ]}
             >
-              Live Workbench
+              Voice Orders
             </Text>
           </View>
           <View
@@ -246,39 +255,41 @@ export function Header({
           />
         </Pressable>
 
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'inventory' }}
-          onPress={() => onSelectTab('inventory')}
-          style={styles.tabItem}
-        >
-          <View style={styles.tabLabelWrap}>
-            <Icon
-              name="package"
-              size={16}
-              color={activeTab === 'inventory' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
-            />
-            <Text
+        <View ref={catalogTabRef} collapsable={false} style={styles.tabItemWrap}>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === 'inventory' }}
+            onPress={() => onSelectTab('inventory')}
+            style={styles.tabItem}
+          >
+            <View style={styles.tabLabelWrap}>
+              <Icon
+                name="package"
+                size={15}
+                color={activeTab === 'inventory' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'inventory' && styles.tabTextActive,
+                ]}
+              >
+                Catalog & Memory
+              </Text>
+              {draftSkuCount > 0 ? (
+                <View style={styles.tabCountBadge}>
+                  <Text style={styles.tabCountText}>{draftSkuCount}</Text>
+                </View>
+              ) : null}
+            </View>
+            <View
               style={[
-                styles.tabText,
-                activeTab === 'inventory' && styles.tabTextActive,
+                styles.tabIndicator,
+                activeTab === 'inventory' && styles.tabIndicatorActive,
               ]}
-            >
-              Stock & Memory
-            </Text>
-            {draftSkuCount > 0 ? (
-              <View style={styles.tabCountBadge}>
-                <Text style={styles.tabCountText}>{draftSkuCount}</Text>
-              </View>
-            ) : null}
-          </View>
-          <View
-            style={[
-              styles.tabIndicator,
-              activeTab === 'inventory' && styles.tabIndicatorActive,
-            ]}
-          />
-        </Pressable>
+            />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -300,68 +311,76 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   shopEmblem: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
+    borderColor: 'rgba(255,255,255,0.26)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  shopEmblemText: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
   titleBlock: {
     flex: 1,
-    gap: 3,
+    gap: 1,
   },
-  storeName: {
-    fontSize: 17,
-    fontWeight: '700',
+  appTitle: {
+    fontSize: 18,
+    fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
-  micBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-  },
-  micBadgeLive: {
-    backgroundColor: COLORS.danger,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statusDotOff: {
-    backgroundColor: '#34D399',
-  },
-  statusDotLive: {
-    backgroundColor: '#FFFFFF',
-  },
-  micBadgeText: {
+  appSubtitle: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontWeight: '600',
+    color: COLORS.brandSubtitle,
   },
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
+  guidePill: {
+    height: 36,
+    paddingHorizontal: 11,
+    borderRadius: SIZES.radiusPill,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  guidePillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  livePill: {
+    height: 36,
+    paddingHorizontal: 11,
+    borderRadius: SIZES.radiusPill,
+    backgroundColor: COLORS.danger,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
+  },
+  livePillText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
   iconPill: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
@@ -472,12 +491,15 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.12)',
   },
+  tabItemWrap: {
+    flex: 1,
+  },
   tabItem: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 10,
+    paddingTop: 9,
   },
   tabLabelWrap: {
     flexDirection: 'row',

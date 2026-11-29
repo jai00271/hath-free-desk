@@ -88,9 +88,9 @@ export function InventoryTab({
 
   const filterChips: Array<{ id: InventoryFilter; label: string }> = [
     { id: 'all', label: 'All' },
-    { id: 'drafts', label: `Drafts (${draftSkus.length})` },
-    { id: 'stock', label: `Stock (${catalog.length})` },
-    { id: 'memory', label: `Memory (${memoryRules.length})` },
+    { id: 'drafts', label: `Pending (${draftSkus.length})` },
+    { id: 'stock', label: `Catalog (${catalog.length})` },
+    { id: 'memory', label: `Nicknames (${memoryRules.length})` },
   ];
 
   return (
@@ -139,14 +139,19 @@ export function InventoryTab({
           </View>
         ) : null}
 
-        {/* Draft SKUs */}
+        {/* Draft SKUs (Dictated items waiting for photo) */}
         {showDrafts ? (
           <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Draft SKUs</Text>
-              <View style={styles.pillCount}>
-                <Text style={styles.pillCountText}>{draftSkus.length} pending</Text>
+            <View style={styles.sectionHeaderBlock}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Dictated Items (Pending Photo)</Text>
+                <View style={styles.pillCount}>
+                  <Text style={styles.pillCountText}>{draftSkus.length} pending</Text>
+                </View>
               </View>
+              <Text style={styles.sectionSubtitle}>
+                Dictate new items hands-free while busy, then attach a photo later to publish.
+              </Text>
             </View>
 
             {draftSkus.length === 0 ? (
@@ -155,7 +160,7 @@ export function InventoryTab({
                   <Icon name="camera" size={20} color={COLORS.inkMuted} />
                 </View>
                 <Text style={styles.emptyText}>
-                  Dictate a new item on Live Workbench ("New Draft SKU") — add its photo here later to publish.
+                  No pending items yet. On Voice Orders, tap "Dictate Item" to add a new item hands-free and attach its photo here.
                 </Text>
               </View>
             ) : (
@@ -212,14 +217,19 @@ export function InventoryTab({
           </View>
         ) : null}
 
-        {/* Live Stock */}
+        {/* Live Catalog */}
         {showStock ? (
           <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Live Stock</Text>
-              <View style={styles.pillCount}>
-                <Text style={styles.pillCountText}>{catalog.length} items</Text>
+            <View style={styles.sectionHeaderBlock}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Live Catalog & Stock</Text>
+                <View style={styles.pillCount}>
+                  <Text style={styles.pillCountText}>{catalog.length} items</Text>
+                </View>
               </View>
+              <Text style={styles.sectionSubtitle}>
+                Exact catalog prices used for deterministic billing — stock auto-deducts once per confirmed bill.
+              </Text>
             </View>
 
             <View style={styles.groupedCard}>
@@ -301,28 +311,33 @@ export function InventoryTab({
           </View>
         ) : null}
 
-        {/* Shop Memory Rules */}
+        {/* Shop Nicknames (Memory Rules) */}
         {showMemory ? (
           <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Shop Memory</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add Shop Memory rule"
-                onPress={() => {
-                  setSelectedItemId(catalog[0]?.id ?? '');
-                  setShowAddRule((prev) => !prev);
-                }}
-                style={({ pressed }) => [
-                  styles.addRuleBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Icon name={showAddRule ? 'close' : 'plus'} size={15} color="#FFFFFF" />
-                <Text style={styles.addRuleBtnText}>
-                  {showAddRule ? 'Close' : 'Add Rule'}
-                </Text>
-              </Pressable>
+            <View style={styles.sectionHeaderBlock}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Shop Nicknames (Memory)</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add Shop Nickname rule"
+                  onPress={() => {
+                    setSelectedItemId(catalog[0]?.id ?? '');
+                    setShowAddRule((prev) => !prev);
+                  }}
+                  style={({ pressed }) => [
+                    styles.addRuleBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Icon name={showAddRule ? 'close' : 'plus'} size={15} color="#FFFFFF" />
+                  <Text style={styles.addRuleBtnText}>
+                    {showAddRule ? 'Close' : 'Add Nickname'}
+                  </Text>
+                </Pressable>
+              </View>
+              <Text style={styles.sectionSubtitle}>
+                Maps local customer shorthand (e.g. "kacha cotton") to the right catalog item during voice billing.
+              </Text>
             </View>
 
             {showAddRule ? (
@@ -389,7 +404,7 @@ export function InventoryTab({
                   </View>
                   <View style={styles.rowTitleWrap}>
                     <Text style={styles.memoryPhrase}>"{rule.phrase}"</Text>
-                    <Text style={styles.memoryTarget}>Maps to {rule.itemName}</Text>
+                    <Text style={styles.memoryTarget}>→ {rule.itemName}</Text>
                   </View>
                   <Pressable
                     accessibilityRole="button"
@@ -425,11 +440,11 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     paddingHorizontal: SIZES.padMd,
-    gap: 8,
+    gap: 6,
   },
   filterChip: {
-    minHeight: 38,
-    paddingHorizontal: 14,
+    minHeight: 36,
+    paddingHorizontal: 11,
     borderRadius: SIZES.radiusPill,
     backgroundColor: COLORS.bg,
     justifyContent: 'center',
@@ -441,7 +456,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   filterChipText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.inkSecondary,
   },
@@ -459,18 +474,28 @@ const styles = StyleSheet.create({
   section: {
     gap: 10,
   },
+  sectionHeaderBlock: {
+    gap: 3,
+    paddingHorizontal: 2,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingHorizontal: 2,
   },
   sectionTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.ink,
     flex: 1,
+    letterSpacing: -0.2,
+  },
+  sectionSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.inkSecondary,
+    fontWeight: '500',
   },
   pillCount: {
     backgroundColor: COLORS.surfaceTrack,

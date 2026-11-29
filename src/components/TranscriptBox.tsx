@@ -82,7 +82,7 @@ export function TranscriptBox({
           <View style={styles.compactBadgesRow}>
             {banterSegments.map((b, i) => (
               <View key={`cb-${i}`} style={styles.compactBanterChip}>
-                <Text style={styles.banterTag}>[Filtered: Side-talk]</Text>
+                <Text style={styles.banterTag}>Side-talk ignored</Text>
                 <Text style={styles.compactBanterText} numberOfLines={1}>
                   {b.text}
                 </Text>
@@ -92,7 +92,7 @@ export function TranscriptBox({
               <View key={`cm-${i}`} style={styles.compactMemoryChip}>
                 <Icon name="sparkle" size={12} color={COLORS.successDark} strokeWidth={2.3} />
                 <Text style={styles.memoryBadgeText} numberOfLines={1}>
-                  Memory: {m.resolvedLabel ?? m.text}
+                  Nickname → {m.resolvedLabel ?? m.text}
                 </Text>
               </View>
             ))}
@@ -153,7 +153,7 @@ export function TranscriptBox({
               return (
                 <View key={`b-${idx}`} style={styles.banterCard}>
                   <View style={styles.banterTagPill}>
-                    <Text style={styles.banterTag}>[Filtered: Side-talk]</Text>
+                    <Text style={styles.banterTag}>Side-talk ignored</Text>
                   </View>
                   <Text style={styles.banterText}>{shown.trim()}</Text>
                 </View>
@@ -167,7 +167,7 @@ export function TranscriptBox({
                   <View style={styles.memoryBadge}>
                     <Icon name="sparkle" size={13} color={COLORS.successDark} strokeWidth={2.2} />
                     <Text style={styles.memoryBadgeText}>
-                      Memory{seg.resolvedLabel ? ` · ${seg.resolvedLabel}` : ''}
+                      Shop Nickname{seg.resolvedLabel ? ` → ${seg.resolvedLabel}` : ''}
                     </Text>
                   </View>
                 </View>

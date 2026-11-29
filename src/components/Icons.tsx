@@ -26,7 +26,10 @@ export type IconName =
   | 'undo'
   | 'volume'
   | 'slash'
-  | 'chevron-right';
+  | 'chevron-right'
+  | 'help'
+  | 'keyboard'
+  | 'arrow-right';
 
 interface IconProps {
   name: IconName;
@@ -236,6 +239,32 @@ export function Icon({
       return (
         <Svg width={size} height={size} viewBox="0 0 24 24">
           <Polyline points="9 18 15 12 9 6" {...common} />
+        </Svg>
+      );
+    case 'help':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx="12" cy="12" r="10" {...common} />
+          <Path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" {...common} />
+          <Line x1="12" y1="17" x2="12.01" y2="17" {...common} />
+        </Svg>
+      );
+    case 'keyboard':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Rect x="2" y="5" width="20" height="14" rx="2.5" {...common} />
+          <Line x1="6" y1="9" x2="6.01" y2="9" {...common} />
+          <Line x1="10" y1="9" x2="10.01" y2="9" {...common} />
+          <Line x1="14" y1="9" x2="14.01" y2="9" {...common} />
+          <Line x1="18" y1="9" x2="18.01" y2="9" {...common} />
+          <Line x1="7" y1="15" x2="17" y2="15" {...common} />
+        </Svg>
+      );
+    case 'arrow-right':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Line x1="5" y1="12" x2="19" y2="12" {...common} />
+          <Polyline points="12 5 19 12 12 19" {...common} />
         </Svg>
       );
   }

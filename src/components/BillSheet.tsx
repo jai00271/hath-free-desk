@@ -233,7 +233,9 @@ export function BillSheet({
                     ]}
                   />
                   <Text style={styles.sheetSub}>
-                    {bill.confirmed ? 'Confirmed · Stock deducted' : 'Draft bill · Tap name to edit'}
+                    {bill.confirmed
+                      ? 'Confirmed · Stock updated once'
+                      : 'Verified draft · Tap name to edit'}
                   </Text>
                 </View>
               </View>
@@ -258,7 +260,7 @@ export function BillSheet({
                     isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
                   ]}
                 >
-                  {isPaidFull ? 'Paid' : `₹${formatRupeesDecimal(bill.baakiPaise)} Baaki`}
+                  {isPaidFull ? 'Paid' : `₹${formatRupeesDecimal(bill.baakiPaise)} Due`}
                 </Text>
               </View>
 
@@ -310,7 +312,7 @@ export function BillSheet({
                   color="#FFFFFF"
                 />
                 <Text style={styles.inlineMicText}>
-                  {isRecording ? `Stop (${recordingSeconds}s)` : 'Voice Undo'}
+                  {isRecording ? `Stop (${recordingSeconds}s)` : 'Voice Fix'}
                 </Text>
               </Pressable>
 
@@ -318,7 +320,7 @@ export function BillSheet({
                 <>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Voice edit to 1 patchwork bag"
+                    accessibilityLabel="Try voice correction: make it 1 patchwork bag"
                     onPress={() =>
                       onQuickVoiceCommand('Ruko, do nahi ek patchwork bag karo')
                     }
@@ -327,18 +329,18 @@ export function BillSheet({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.quickUndoText}>Do nahi ek</Text>
+                    <Text style={styles.quickUndoText}>Try: "1 bag"</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Cancel bill by voice"
+                    accessibilityLabel="Discard draft bill by voice"
                     onPress={() => onQuickVoiceCommand('Cancel karo')}
                     style={({ pressed }) => [
                       styles.quickCancelBtn,
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.quickCancelText}>Cancel</Text>
+                    <Text style={styles.quickCancelText}>Discard</Text>
                   </Pressable>
                 </>
               ) : null}
@@ -384,7 +386,7 @@ export function BillSheet({
                             <View style={styles.memoryChip}>
                               <Icon name="sparkle" size={11} color={COLORS.successDark} />
                               <Text style={styles.memoryChipText}>
-                                Memory · {line.memoryPhrase}
+                                Nickname · "{line.memoryPhrase}"
                               </Text>
                             </View>
                           ) : null}
@@ -530,7 +532,7 @@ export function BillSheet({
                       bill.paidPaise === 0 && bill.totalPaise > 0 && styles.segBtnTextActive,
                     ]}
                   >
-                    All Baaki
+                    All Due (Baaki)
                   </Text>
                 </Pressable>
               </View>
@@ -596,7 +598,7 @@ export function BillSheet({
                 </View>
                 <View style={styles.summaryPillBaaki}>
                   <Text style={styles.baakiSummary}>
-                    Baaki ₹{formatRupeesDecimal(bill.baakiPaise)}
+                    Due (Baaki) ₹{formatRupeesDecimal(bill.baakiPaise)}
                   </Text>
                 </View>
               </View>
@@ -606,7 +608,7 @@ export function BillSheet({
             {bill.baakiPaise > 0 ? (
               <View style={styles.qrCard}>
                 <View style={styles.qrHeader}>
-                  <Text style={styles.qrTitle}>Scan & Pay via UPI</Text>
+                  <Text style={styles.qrTitle}>Offline UPI QR · ₹0 fee</Text>
                   <View style={styles.qrAmountBadge}>
                     <Text style={styles.qrAmountText}>
                       ₹{formatRupeesDecimal(bill.baakiPaise)}
@@ -728,10 +730,10 @@ export function BillSheet({
                 <Text style={styles.confirmBtnText}>
                   {bill.confirmed
                     ? 'Confirmed · Send Again on WhatsApp'
-                    : `Confirm & Send · ₹${formatRupeesDecimal(bill.totalPaise)}`}
+                    : `Send Free WhatsApp Bill · ₹${formatRupeesDecimal(bill.totalPaise)}`}
                 </Text>
                 <Text style={styles.confirmSubText}>
-                  Deterministic bill · ₹0 Meta API fee
+                  Updates stock once · Your own number (₹0 API fee)
                 </Text>
               </View>
             </Pressable>

@@ -11,6 +11,7 @@ import { DEMO_CLIPS } from '../core/seed';
 import type { ActiveBill, DemoClip, QueueCard, TranscriptSegment } from '../core/types';
 import { formatRupeesDecimal } from '../core/billing';
 import { Icon } from './Icons';
+import type { MeasurableViewRef } from './GuidedSpotlight';
 import { TranscriptBox } from './TranscriptBox';
 import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
 
@@ -27,6 +28,8 @@ interface LiveWorkbenchTabProps {
   canUndo: boolean;
   activeBill: ActiveBill | null;
   draftSkuCount: number;
+  queueRef?: MeasurableViewRef;
+  dockRef?: MeasurableViewRef;
   onSelectQueueCard: (card: QueueCard) => void;
   onPushToTalkPress: () => void;
   onSubmitTypedText: (text: string) => void;
@@ -36,12 +39,19 @@ interface LiveWorkbenchTabProps {
   onJumpToInventory: () => void;
 }
 
-const WAVE_BARS = [6, 12, 18, 10, 16, 20, 9, 15, 19, 11, 14, 8, 17, 13, 7, 12];
+const WAVE_BARS = [6, 12, 18, 10, 16, 20, 9, 15, 19, 11, 14, 8, 17, 13];
 const AVATAR_PALETTE = [
   { bg: '#FEF3C7', text: '#92400E' },
   { bg: '#E0E7FF', text: '#3730A3' },
   { bg: '#DCFCE7', text: '#065F46' },
 ];
+
+function formatQueueBadgeLabel(raw: string): string {
+  return raw
+    .replace(/^Rs\s+/i, '₹')
+    .replace(/\.00\b/, '')
+    .replace(/\bBaaki\b/i, 'Due (Baaki)');
+}
 
 export function LiveWorkbenchTab({
   queue,
@@ -56,6 +66,8 @@ export function LiveWorkbenchTab({
   canUndo,
   activeBill,
   draftSkuCount,
+  queueRef,
+  dockRef,
   onSelectQueueCard,
   onPushToTalkPress,
   onSubmitTypedText,
@@ -65,10 +77,11 @@ export function LiveWorkbenchTab({
   onJumpToInventory,
 }: LiveWorkbenchTabProps) {
   const [typedText, setTypedText] = useState('');
+  const [showTypeComposer, setShowTypeComposer] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const hasActiveTranscript = isRecording || segments.length > 0;
+  const unbilledCount = queue.filter((q) => !q.processed).length;
 
-  // On small mobile screens, bring active transcript & status into view immediately.
   useEffect(() => {
     if (hasActiveTranscript) {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -80,7 +93,11 @@ export function LiveWorkbenchTab({
     if (!clean) return;
     onSubmitTypedText(clean);
     setTypedText('');
+    setShowTypeComposer(false);
   };
+
+  const noisyOrderClip = DEMO_CLIPS[0];
+  const newItemClip = DEMO_CLIPS[2];
 
   return (
     <View style={styles.root}>
@@ -91,7 +108,7 @@ export function LiveWorkbenchTab({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Show active banner & streaming transcript at TOP on mobile so users watch it live before the bill sheet opens */}
+        {/* Progressive live feedback — appears ONLY when voice/order is active */}
         {statusBanner ? (
           <View style={styles.bannerBox}>
             <View style={styles.bannerIconWrap}>
@@ -112,7 +129,7 @@ export function LiveWorkbenchTab({
                   pressed && styles.cardPressed,
                 ]}
               >
-                <Icon name="undo" size={16} color="#FFFFFF" />
+                <Icon name="undo" size={15} color="#FFFFFF" />
                 <Text style={styles.bannerUndoText}>Undo</Text>
               </Pressable>
             ) : null}
@@ -141,155 +158,214 @@ export function LiveWorkbenchTab({
                   pressed && styles.cardPressed,
                 ]}
               >
-                <Icon name="receipt" size={20} color="#FFFFFF" />
+                <Icon name="receipt" size={19} color="#FFFFFF" />
                 <Text style={styles.quickOpenText}>
-                  View Bill · {activeBill.customerName} (₹{formatRupeesDecimal(activeBill.totalPaise)})
+                  Open Bill · {activeBill.customerName} (₹{formatRupeesDecimal(activeBill.totalPaise)})
                 </Text>
-                <Icon name="chevron-right" size={20} color="#FFFFFF" />
+                <Icon name="chevron-right" size={19} color="#FFFFFF" />
               </Pressable>
             ) : null}
 
             {draftSkuCount > 0 ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Open Draft SKUs tab"
+                accessibilityLabel="Open pending draft items"
                 onPress={onJumpToInventory}
                 style={({ pressed }) => [
                   styles.quickDraftBtn,
                   pressed && styles.cardPressed,
                 ]}
               >
-                <Icon name="camera" size={20} color={COLORS.warning} />
+                <Icon name="camera" size={19} color={COLORS.warning} />
                 <Text style={styles.quickDraftText}>
-                  {draftSkuCount} Draft SKU waiting for photo
+                  {draftSkuCount} dictated item waiting for photo
                 </Text>
-                <Icon name="chevron-right" size={20} color={COLORS.warning} />
+                <Icon name="chevron-right" size={19} color={COLORS.warning} />
               </Pressable>
             ) : null}
           </View>
         ) : null}
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>WhatsApp Voice Notes</Text>
-          <View style={styles.countPill}>
-            <Text style={styles.sectionCount}>{queue.length} forwarded</Text>
-          </View>
-        </View>
-
-        <View style={styles.queueList}>
-          {queue.map((card, index) => {
-            const avatar = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
-            const initial = card.customerName.trim().charAt(0).toUpperCase();
-            return (
-              <Pressable
-                key={card.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Play voice note from ${card.customerName}, ${card.summaryAmountLabel}`}
-                onPress={() => onSelectQueueCard(card)}
-                style={({ pressed }) => [
-                  styles.queueCard,
-                  card.processed && styles.queueCardProcessed,
-                  pressed && styles.cardPressed,
+        {/* Zone 1: Forwarded WhatsApp Voice Notes */}
+        <View ref={queueRef} collapsable={false} style={styles.queueSection}>
+          <View style={styles.sectionHeaderBlock}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>WhatsApp Voice Notes</Text>
+              <View
+                style={[
+                  styles.countPill,
+                  unbilledCount === 0 && styles.countPillDone,
                 ]}
               >
-                <View style={styles.queueHeader}>
-                  <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
-                    <Text style={[styles.avatarText, { color: avatar.text }]}>
-                      {initial}
-                    </Text>
-                  </View>
+                <Text
+                  style={[
+                    styles.sectionCount,
+                    unbilledCount === 0 && styles.sectionCountDone,
+                  ]}
+                >
+                  {unbilledCount > 0 ? `${unbilledCount} ready` : 'All billed'}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.sectionHint}>
+              Tap any customer voice note to auto-build an itemized bill & UPI QR.
+            </Text>
+          </View>
 
-                  <View style={styles.queueIdentity}>
-                    <View style={styles.nameLine}>
-                      <View style={styles.nameWithDot}>
-                        {!card.processed ? <View style={styles.unreadDot} /> : null}
-                        <Text style={styles.queueCustomer}>{card.customerName}</Text>
-                      </View>
-                      <Text style={styles.queueTime}>{card.receivedLabel}</Text>
+          <View style={styles.queueList}>
+            {queue.map((card, index) => {
+              const avatar = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
+              const initial = card.customerName.trim().charAt(0).toUpperCase();
+              return (
+                <Pressable
+                  key={card.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Build bill from voice note by ${card.customerName}, ${formatQueueBadgeLabel(card.summaryAmountLabel)}`}
+                  onPress={() => onSelectQueueCard(card)}
+                  style={({ pressed }) => [
+                    styles.queueCard,
+                    card.processed && styles.queueCardProcessed,
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  <View style={styles.queueHeader}>
+                    <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
+                      <Text style={[styles.avatarText, { color: avatar.text }]}>
+                        {initial}
+                      </Text>
                     </View>
-                    <View style={styles.badgeRow}>
-                      <View
-                        style={[
-                          styles.amountBadge,
-                          card.badgeType === 'paid'
-                            ? styles.amountBadgePaid
-                            : styles.amountBadgeBaaki,
-                        ]}
-                      >
-                        <Text
+
+                    <View style={styles.queueIdentity}>
+                      <View style={styles.nameLine}>
+                        <View style={styles.nameWithDot}>
+                          {!card.processed ? <View style={styles.unreadDot} /> : null}
+                          <Text style={styles.queueCustomer}>{card.customerName}</Text>
+                        </View>
+                        <Text style={styles.queueTime}>{card.receivedLabel}</Text>
+                      </View>
+                      <View style={styles.badgeRow}>
+                        <View
                           style={[
-                            styles.amountBadgeText,
+                            styles.amountBadge,
                             card.badgeType === 'paid'
-                              ? styles.amountBadgeTextPaid
-                              : styles.amountBadgeTextBaaki,
+                              ? styles.amountBadgePaid
+                              : styles.amountBadgeBaaki,
                           ]}
                         >
-                          {card.summaryAmountLabel.replace(/^Rs\s+/i, '₹')}
-                        </Text>
-                      </View>
-                      {card.processed ? (
-                        <View style={styles.doneChip}>
-                          <Icon name="check" size={13} color={COLORS.successDark} strokeWidth={2.5} />
-                          <Text style={styles.doneChipText}>Billed</Text>
+                          <Text
+                            style={[
+                              styles.amountBadgeText,
+                              card.badgeType === 'paid'
+                                ? styles.amountBadgeTextPaid
+                                : styles.amountBadgeTextBaaki,
+                            ]}
+                          >
+                            {formatQueueBadgeLabel(card.summaryAmountLabel)}
+                          </Text>
                         </View>
-                      ) : null}
+                        {card.processed ? (
+                          <View style={styles.doneChip}>
+                            <Icon name="check" size={12} color={COLORS.successDark} strokeWidth={2.5} />
+                            <Text style={styles.doneChipText}>Billed</Text>
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
                   </View>
-                </View>
 
-                {/* Authentic WhatsApp-style voice note mini bar */}
-                <View style={styles.voiceBubble}>
-                  <View
-                    style={[
-                      styles.playCircle,
-                      card.processed && styles.playCircleDone,
-                    ]}
-                  >
-                    <Icon
-                      name={card.processed ? 'check' : 'play'}
-                      size={16}
-                      color="#FFFFFF"
-                    />
-                  </View>
-                  <View style={styles.waveRow}>
-                    {WAVE_BARS.map((h, i) => (
-                      <View
-                        key={i}
-                        style={[
-                          styles.waveBar,
-                          { height: h },
-                          card.processed && styles.waveBarDone,
-                        ]}
+                  {/* WhatsApp voice note waveform bar + unmistakable action cue */}
+                  <View style={styles.voiceBubble}>
+                    <View
+                      style={[
+                        styles.playCircle,
+                        card.processed && styles.playCircleDone,
+                      ]}
+                    >
+                      <Icon
+                        name={card.processed ? 'check' : 'play'}
+                        size={15}
+                        color="#FFFFFF"
                       />
-                    ))}
+                    </View>
+                    <View style={styles.waveRow}>
+                      {WAVE_BARS.map((h, i) => (
+                        <View
+                          key={i}
+                          style={[
+                            styles.waveBar,
+                            { height: h },
+                            card.processed && styles.waveBarDone,
+                          ]}
+                        />
+                      ))}
+                    </View>
+                    <Text style={styles.voiceDuration}>{card.durationLabel}</Text>
+                    <View
+                      style={[
+                        styles.cardActionPill,
+                        card.processed && styles.cardActionPillDone,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.cardActionText,
+                          card.processed && styles.cardActionTextDone,
+                        ]}
+                      >
+                        {card.processed ? 'View' : 'Bill'}
+                      </Text>
+                      <Icon
+                        name="arrow-right"
+                        size={13}
+                        color={card.processed ? COLORS.successDark : '#FFFFFF'}
+                        strokeWidth={2.4}
+                      />
+                    </View>
                   </View>
-                  <Text style={styles.voiceDuration}>{card.durationLabel}</Text>
-                </View>
 
-                <Text style={styles.queueQuote} numberOfLines={1}>
-                  "{card.transcript}"
-                </Text>
-              </Pressable>
-            );
-          })}
+                  <Text style={styles.queueQuote} numberOfLines={2}>
+                    "{card.transcript}"
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-
-        {!hasActiveTranscript ? (
-          <TranscriptBox
-            segments={segments}
-            visibleWordLimit={visibleWordLimit}
-            isRecording={isRecording}
-            sourceLabel={transcriptSource}
-          />
-        ) : null}
       </ScrollView>
 
-      {/* Modern elevated bottom workbench dock */}
-      <View style={styles.dock}>
+      {/* Zone 2: Focused Hands-Free Counter Dock (progressive disclosure, zero dead-ends) */}
+      <View ref={dockRef} collapsable={false} style={styles.dock}>
+        {showTypeComposer ? (
+          <View style={styles.composerRow}>
+            <TextInput
+              value={typedText}
+              onChangeText={setTypedText}
+              placeholder='Type Hinglish (e.g. "2 patchwork bag, Ritu ji")'
+              placeholderTextColor={COLORS.inkMuted}
+              style={styles.typeInput}
+              returnKeyType="send"
+              autoFocus
+              onSubmitEditing={handleSendTyped}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Run typed Hinglish text"
+              onPress={handleSendTyped}
+              style={({ pressed }) => [
+                styles.sendBtn,
+                !typedText.trim() && styles.sendBtnDisabled,
+                pressed && styles.cardPressed,
+              ]}
+            >
+              <Icon name="send" size={19} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ) : null}
+
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            isRecording ? 'Stop Push-to-Talk recording' : 'Push-to-Talk microphone'
+            isRecording ? 'Stop Push-to-Talk recording' : 'Tap to speak order, mic is off'
           }
           onPress={onPushToTalkPress}
           style={({ pressed }) => [
@@ -306,61 +382,78 @@ export function LiveWorkbenchTab({
               strokeWidth={2.2}
             />
           </View>
-          <Text style={styles.pttText}>
-            {isRecording
-              ? `Stop Recording (${recordingSeconds}s / 10s)`
-              : 'Push to Talk (10s max)'}
-          </Text>
+          <View style={styles.pttCopyWrap}>
+            <Text style={styles.pttText}>
+              {isRecording
+                ? `Stop Recording (${recordingSeconds}s / 10s)`
+                : 'Tap to Speak Order'}
+            </Text>
+            <Text style={styles.pttSubText}>
+              {isRecording
+                ? 'Listening now · Tap to finish'
+                : 'Mic Off · 10s max · Filters side-talk'}
+            </Text>
+          </View>
         </Pressable>
 
-        {/* WhatsApp-style pill composer */}
-        <View style={styles.composerRow}>
-          <TextInput
-            value={typedText}
-            onChangeText={setTypedText}
-            placeholder="Type Hinglish order or edit..."
-            placeholderTextColor={COLORS.inkMuted}
-            style={styles.typeInput}
-            returnKeyType="send"
-            onSubmitEditing={handleSendTyped}
-          />
+        {/* Contextual quick tries + optional typing toggle */}
+        <View style={styles.clipsRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Run typed Hinglish text"
-            onPress={handleSendTyped}
+            accessibilityLabel="Try noisy counter order with side-talk filtered"
+            onPress={() => onTriggerDemoClip(noisyOrderClip)}
             style={({ pressed }) => [
-              styles.sendBtn,
-              !typedText.trim() && styles.sendBtnDisabled,
-              pressed && styles.cardPressed,
+              styles.clipBtn,
+              pressed && styles.clipBtnPressed,
             ]}
           >
-            <Icon name="send" size={20} color="#FFFFFF" />
+            <Icon name="volume" size={15} color={COLORS.primary} />
+            <Text style={styles.clipBtnText} numberOfLines={1}>
+              Noisy Order
+            </Text>
           </Pressable>
-        </View>
 
-        {/* Quick demo clips with clear scenario icons */}
-        <View style={styles.clipsRow}>
-          {DEMO_CLIPS.map((clip, i) => (
-            <Pressable
-              key={clip.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Play test clip ${clip.label}`}
-              onPress={() => onTriggerDemoClip(clip)}
-              style={({ pressed }) => [
-                styles.clipBtn,
-                pressed && styles.clipBtnPressed,
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try dictating a new catalog item without photo"
+            onPress={() => onTriggerDemoClip(newItemClip)}
+            style={({ pressed }) => [
+              styles.clipBtn,
+              pressed && styles.clipBtnPressed,
+            ]}
+          >
+            <Icon name="camera" size={15} color={COLORS.primary} />
+            <Text style={styles.clipBtnText} numberOfLines={1}>
+              Dictate Item
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={showTypeComposer ? 'Hide text input' : 'Type Hinglish order instead'}
+            onPress={() => setShowTypeComposer((prev) => !prev)}
+            style={({ pressed }) => [
+              styles.clipBtn,
+              styles.clipBtnCompact,
+              showTypeComposer && styles.clipBtnActive,
+              pressed && styles.clipBtnPressed,
+            ]}
+          >
+            <Icon
+              name={showTypeComposer ? 'close' : 'keyboard'}
+              size={15}
+              color={showTypeComposer ? COLORS.primary : COLORS.inkSecondary}
+            />
+            <Text
+              style={[
+                styles.clipBtnText,
+                showTypeComposer && styles.clipBtnTextActive,
               ]}
+              numberOfLines={1}
             >
-              <Icon
-                name={i === 0 ? 'volume' : i === 1 ? 'undo' : 'camera'}
-                size={15}
-                color={COLORS.primary}
-              />
-              <Text style={styles.clipBtnText} numberOfLines={2}>
-                {clip.shortLabel}
-              </Text>
-            </Pressable>
-          ))}
+              {showTypeComposer ? 'Close' : 'Type'}
+            </Text>
+          </Pressable>
         </View>
       </View>
     </View>
@@ -380,27 +473,46 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingBottom: 20,
   },
+  queueSection: {
+    gap: 10,
+  },
+  sectionHeaderBlock: {
+    gap: 3,
+    paddingHorizontal: 2,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 2,
   },
   sectionTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.ink,
+    letterSpacing: -0.2,
+  },
+  sectionHint: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.inkSecondary,
+    fontWeight: '500',
   },
   countPill: {
     backgroundColor: COLORS.primarySoft,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: SIZES.radiusPill,
   },
+  countPillDone: {
+    backgroundColor: COLORS.successSoft,
+  },
   sectionCount: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
+  },
+  sectionCountDone: {
+    color: COLORS.successDark,
   },
   queueList: {
     gap: 10,
@@ -420,7 +532,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFDFB',
   },
   cardPressed: {
-    opacity: 0.82,
+    opacity: 0.84,
     transform: [{ scale: 0.99 }],
   },
   queueHeader: {
@@ -429,14 +541,14 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
   },
   queueIdentity: {
@@ -465,7 +577,7 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   queueTime: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.inkMuted,
   },
@@ -473,9 +585,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexWrap: 'wrap',
   },
   amountBadge: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: SIZES.radiusPill,
   },
@@ -486,7 +599,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.successSoft,
   },
   amountBadgeText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
@@ -515,16 +628,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.whatsappBubbleBorder,
     borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   playCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
@@ -552,14 +665,36 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   voiceDuration: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.successDark,
     fontVariant: ['tabular-nums'],
   },
+  cardActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: SIZES.radiusPill,
+  },
+  cardActionPillDone: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: COLORS.successBorder,
+  },
+  cardActionText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  cardActionTextDone: {
+    color: COLORS.successDark,
+  },
   queueQuote: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 21,
     color: COLORS.inkSecondary,
     fontWeight: '500',
   },
@@ -584,22 +719,22 @@ const styles = StyleSheet.create({
   },
   bannerText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: COLORS.ink,
-    lineHeight: 21,
+    lineHeight: 20,
   },
   bannerUndoBtn: {
-    minHeight: 44,
-    paddingHorizontal: 14,
+    minHeight: 40,
+    paddingHorizontal: 13,
     borderRadius: SIZES.radiusPill,
     backgroundColor: COLORS.ink,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   bannerUndoText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -610,7 +745,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.minTarget,
     backgroundColor: COLORS.ink,
     borderRadius: SIZES.radius,
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -619,7 +754,7 @@ const styles = StyleSheet.create({
   },
   quickOpenText: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
@@ -630,7 +765,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.warningBorder,
     borderRadius: SIZES.radius,
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -638,7 +773,7 @@ const styles = StyleSheet.create({
   },
   quickDraftText: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: COLORS.warning,
   },
@@ -661,8 +796,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 18,
+    paddingVertical: 10,
     ...SHADOWS.cta,
   },
   pttButtonRecording: {
@@ -673,18 +809,27 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
   pttIconBubble: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: 'rgba(255,255,255,0.18)',
     justifyContent: 'center',
     alignItems: 'center',
   },
+  pttCopyWrap: {
+    alignItems: 'flex-start',
+    gap: 1,
+  },
   pttText: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
+  },
+  pttSubText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.brandSubtitle,
   },
   composerRow: {
     flexDirection: 'row',
@@ -692,23 +837,23 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     borderRadius: SIZES.radiusPill,
     borderWidth: 1,
-    borderColor: COLORS.hairline,
-    paddingLeft: 16,
+    borderColor: COLORS.hairlineStrong,
+    paddingLeft: 15,
     paddingRight: 5,
     paddingVertical: 4,
-    minHeight: SIZES.minTarget,
+    minHeight: 52,
     gap: 8,
   },
   typeInput: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 16,
     color: COLORS.ink,
-    paddingVertical: 8,
+    paddingVertical: 7,
   },
   sendBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
@@ -721,8 +866,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   clipBtn: {
-    flex: 1,
-    minHeight: 46,
+    flex: 1.15,
+    minHeight: 44,
     backgroundColor: COLORS.bg,
     borderRadius: 12,
     borderWidth: 1,
@@ -731,8 +876,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 5,
+  },
+  clipBtnCompact: {
+    flex: 0.78,
+  },
+  clipBtnActive: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
   },
   clipBtnPressed: {
     backgroundColor: COLORS.primarySoft,
@@ -742,7 +894,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.ink,
-    textAlign: 'center',
     flexShrink: 1,
+  },
+  clipBtnTextActive: {
+    color: COLORS.primary,
   },
 });

@@ -21,6 +21,12 @@ import { Header, type ActiveTab } from './src/components/Header';
 import { LiveWorkbenchTab } from './src/components/LiveWorkbenchTab';
 import { InventoryTab } from './src/components/InventoryTab';
 import { BillSheet } from './src/components/BillSheet';
+import {
+  GuidedSpotlight,
+  type MeasurableView,
+  type MeasurableViewRef,
+  type SpotlightTargetId,
+} from './src/components/GuidedSpotlight';
 import { COLORS, SHADOWS, SIZES } from './src/components/theme';
 import {
   confirmBillInStore,
@@ -98,6 +104,20 @@ function HathFreeDeskApp() {
   const [sheetToast, setSheetToast] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
   const [confirmedQueueBills, setConfirmedQueueBills] = useState<Record<string, ActiveBill>>({});
+  const [tourVisible, setTourVisible] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+
+  const shellRef = useRef<MeasurableView | null>(null);
+  const queueRef = useRef<MeasurableView | null>(null);
+  const dockRef = useRef<MeasurableView | null>(null);
+  const kpiRef = useRef<MeasurableView | null>(null);
+  const catalogTabRef = useRef<MeasurableView | null>(null);
+  const spotlightRefs = useRef<Record<SpotlightTargetId, MeasurableViewRef>>({
+    queue: queueRef,
+    dock: dockRef,
+    ledger: kpiRef,
+    catalogTab: catalogTabRef,
+  });
 
   const demoClipIndexRef = useRef(0);
   const lastPttTapRef = useRef(0);
@@ -559,14 +579,17 @@ function HathFreeDeskApp() {
       return;
     }
 
-    // Zero-key demo mode: clearly inform user and play next demo clip immediately
+    // Zero-key demo mode: clearly inform user and play a contextually valid clip (never a dead-end Voice Undo)
     if (!hasSpeechApiKey()) {
-      // If user taps Voice Undo inside an open unconfirmed bill, pick Voice Undo clip naturally
-      const preferredIdx =
-        billSheetVisible && activeBill && !activeBill.confirmed
-          ? 1
-          : demoClipIndexRef.current;
-      demoClipIndexRef.current = (preferredIdx + 1) % DEMO_CLIPS.length;
+      const hasOpenDraft = Boolean(billSheetVisible && activeBill && !activeBill.confirmed);
+      let preferredIdx: number;
+      if (hasOpenDraft) {
+        preferredIdx = 1;
+      } else {
+        const homeClips = [0, 2];
+        preferredIdx = homeClips[demoClipIndexRef.current % homeClips.length];
+        demoClipIndexRef.current = (demoClipIndexRef.current + 1) % homeClips.length;
+      }
 
       const result = await transcribeAudio({
         audioUri: null,
@@ -812,127 +835,150 @@ function HathFreeDeskApp() {
   return (
     <View style={styles.webBackdrop}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-        <StatusBar style="light" />
+        <View ref={shellRef} collapsable={false} style={styles.shellInner}>
+          <StatusBar style="light" />
 
-        <Header
-          storeName={store.storeName}
-          todayPaidPaise={store.todayPaidPaise}
-          todayBaakiPaise={store.todayBaakiPaise}
-          isRecording={isRecording}
-          recordingSeconds={recordingSeconds}
-          upiId={store.upiId}
-          activeTab={activeTab}
-          draftSkuCount={store.draftSkus.length}
-          onSelectTab={(tab) => {
-            flushPendingTranscription();
-            triggerHaptic('tap');
-            setActiveTab(tab);
-          }}
-          onUpdateUpiId={(nextUpi) => persistStore({ ...store, upiId: nextUpi })}
-          onResetDemo={() => void handleResetDemo()}
-          onMicPillPress={handleMicPillPress}
-        />
-
-        {/* Optional feature-flag strip (visible only when enabled via env) */}
-        {(FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ||
-          FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE) ? (
-          <View style={styles.flagStrip}>
-            <Text style={styles.flagText}>
-              Expo Dev Build flags:{' '}
-              {FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ? 'BT Trigger ON ' : ''}
-              {FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE ? 'Android Share ON' : ''}
-            </Text>
-          </View>
-        ) : null}
-
-        {activeTab === 'workbench' ? (
-          <LiveWorkbenchTab
-            queue={store.queue}
-            segments={segments}
-            visibleWordLimit={visibleWordLimit}
-            transcriptSource={transcriptSource}
-            statusBanner={statusBanner}
+          <Header
+            storeName={store.storeName}
+            todayPaidPaise={store.todayPaidPaise}
+            todayBaakiPaise={store.todayBaakiPaise}
             isRecording={isRecording}
-            isStreaming={isStreaming}
             recordingSeconds={recordingSeconds}
-            isSpeakingConfirmation={isSpeakingConfirmation}
-            canUndo={undoStack.length > 0}
-            activeBill={activeBill}
+            upiId={store.upiId}
+            activeTab={activeTab}
             draftSkuCount={store.draftSkus.length}
-            onSelectQueueCard={handleSelectQueueCard}
-            onPushToTalkPress={() => void handlePushToTalkPress()}
-            onSubmitTypedText={handleTypedSubmit}
-            onTriggerDemoClip={handleTriggerDemoClip}
-            onUndoLastAction={handleUndoLastAction}
-            onReopenBill={() => {
-              clearTimersAndSpeech();
-              setBillSheetVisible(true);
+            kpiRef={kpiRef}
+            catalogTabRef={catalogTabRef}
+            onSelectTab={(tab) => {
+              flushPendingTranscription();
+              setTourVisible(false);
+              triggerHaptic('tap');
+              setActiveTab(tab);
             }}
-            onJumpToInventory={() => {
+            onUpdateUpiId={(nextUpi) => persistStore({ ...store, upiId: nextUpi })}
+            onResetDemo={() => void handleResetDemo()}
+            onMicPillPress={handleMicPillPress}
+            onStartTour={() => {
               clearTimersAndSpeech();
-              setActiveTab('inventory');
+              setBillSheetVisible(false);
+              setActiveTab('workbench');
+              setTourStep(0);
+              setTourVisible(true);
             }}
           />
-        ) : (
-          <InventoryTab
-            catalog={store.catalog}
-            draftSkus={store.draftSkus}
-            memoryRules={store.memoryRules}
-            onAdjustStock={handleAdjustStock}
-            onPublishDraft={handlePublishDraft}
-            onAddMemoryRule={handleAddMemoryRule}
-            onRemoveMemoryRule={handleRemoveMemoryRule}
-          />
-        )}
 
-        <BillSheet
-          visible={billSheetVisible}
-          bill={activeBill}
-          upiId={store.upiId}
-          isRecording={isRecording}
-          recordingSeconds={recordingSeconds}
-          visibleWordLimit={visibleWordLimit}
-          sheetToast={sheetToast}
-          stockShortages={activeBill ? getBillStockShortages(store.catalog, activeBill) : {}}
-          onClose={() => {
-            clearTimersAndSpeech();
-            setSheetToast(null);
-            setBillSheetVisible(false);
-          }}
-          onVoiceUndoMicPress={() => void handlePushToTalkPress()}
-          onQuickVoiceCommand={(cmd) => {
-            triggerHaptic('tap');
-            runParsedUtterance(cmd, { sourceLabel: 'Voice Undo' });
-          }}
-          onToggleOutOfStock={(lineId) => {
-            clearTimersAndSpeech();
-            triggerHaptic('tap');
-            setActiveBill((prev) => (prev ? toggleBillLineOutOfStock(prev, lineId) : null));
-          }}
-          onChangeLineQty={(lineId, nextQty) => {
-            clearTimersAndSpeech();
-            triggerHaptic('tap');
-            setActiveBill((prev) => (prev ? updateBillLineQuantity(prev, lineId, nextQty) : null));
-          }}
-          onRemoveLine={(lineId) => {
-            clearTimersAndSpeech();
-            triggerHaptic('tap');
-            setActiveBill((prev) => (prev ? removeBillLine(prev, lineId) : null));
-          }}
-          onSetPaymentMode={(mode, paidPaise) => {
-            clearTimersAndSpeech();
-            setActiveBill((prev) =>
-              prev ? setBillPaymentMode(prev, mode, paidPaise) : null,
-            );
-          }}
-          onUpdatePhone={(phone) => {
-            setActiveBill((prev) => (prev ? { ...prev, phone } : null));
-          }}
-          onUpdateCustomerName={(name) => {
-            setActiveBill((prev) => (prev ? { ...prev, customerName: name } : null));
-          }}
-          onConfirmBill={handleConfirmBill}
-        />
+          {/* Optional feature-flag strip (visible only when enabled via env) */}
+          {(FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ||
+            FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE) ? (
+            <View style={styles.flagStrip}>
+              <Text style={styles.flagText}>
+                Expo Dev Build flags:{' '}
+                {FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ? 'BT Trigger ON ' : ''}
+                {FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE ? 'Android Share ON' : ''}
+              </Text>
+            </View>
+          ) : null}
+
+          {activeTab === 'workbench' ? (
+            <LiveWorkbenchTab
+              queue={store.queue}
+              segments={segments}
+              visibleWordLimit={visibleWordLimit}
+              transcriptSource={transcriptSource}
+              statusBanner={statusBanner}
+              isRecording={isRecording}
+              isStreaming={isStreaming}
+              recordingSeconds={recordingSeconds}
+              isSpeakingConfirmation={isSpeakingConfirmation}
+              canUndo={undoStack.length > 0}
+              activeBill={activeBill}
+              draftSkuCount={store.draftSkus.length}
+              queueRef={queueRef}
+              dockRef={dockRef}
+              onSelectQueueCard={handleSelectQueueCard}
+              onPushToTalkPress={() => void handlePushToTalkPress()}
+              onSubmitTypedText={handleTypedSubmit}
+              onTriggerDemoClip={handleTriggerDemoClip}
+              onUndoLastAction={handleUndoLastAction}
+              onReopenBill={() => {
+                clearTimersAndSpeech();
+                setBillSheetVisible(true);
+              }}
+              onJumpToInventory={() => {
+                clearTimersAndSpeech();
+                setActiveTab('inventory');
+              }}
+            />
+          ) : (
+            <InventoryTab
+              catalog={store.catalog}
+              draftSkus={store.draftSkus}
+              memoryRules={store.memoryRules}
+              onAdjustStock={handleAdjustStock}
+              onPublishDraft={handlePublishDraft}
+              onAddMemoryRule={handleAddMemoryRule}
+              onRemoveMemoryRule={handleRemoveMemoryRule}
+            />
+          )}
+
+          <GuidedSpotlight
+            visible={tourVisible}
+            stepIndex={tourStep}
+            containerRef={shellRef}
+            targetRefs={spotlightRefs.current}
+            onChangeStep={setTourStep}
+            onClose={() => setTourVisible(false)}
+          />
+
+          <BillSheet
+            visible={billSheetVisible}
+            bill={activeBill}
+            upiId={store.upiId}
+            isRecording={isRecording}
+            recordingSeconds={recordingSeconds}
+            visibleWordLimit={visibleWordLimit}
+            sheetToast={sheetToast}
+            stockShortages={activeBill ? getBillStockShortages(store.catalog, activeBill) : {}}
+            onClose={() => {
+              clearTimersAndSpeech();
+              setSheetToast(null);
+              setBillSheetVisible(false);
+            }}
+            onVoiceUndoMicPress={() => void handlePushToTalkPress()}
+            onQuickVoiceCommand={(cmd) => {
+              triggerHaptic('tap');
+              runParsedUtterance(cmd, { sourceLabel: 'Voice Fix' });
+            }}
+            onToggleOutOfStock={(lineId) => {
+              clearTimersAndSpeech();
+              triggerHaptic('tap');
+              setActiveBill((prev) => (prev ? toggleBillLineOutOfStock(prev, lineId) : null));
+            }}
+            onChangeLineQty={(lineId, nextQty) => {
+              clearTimersAndSpeech();
+              triggerHaptic('tap');
+              setActiveBill((prev) => (prev ? updateBillLineQuantity(prev, lineId, nextQty) : null));
+            }}
+            onRemoveLine={(lineId) => {
+              clearTimersAndSpeech();
+              triggerHaptic('tap');
+              setActiveBill((prev) => (prev ? removeBillLine(prev, lineId) : null));
+            }}
+            onSetPaymentMode={(mode, paidPaise) => {
+              clearTimersAndSpeech();
+              setActiveBill((prev) =>
+                prev ? setBillPaymentMode(prev, mode, paidPaise) : null,
+              );
+            }}
+            onUpdatePhone={(phone) => {
+              setActiveBill((prev) => (prev ? { ...prev, phone } : null));
+            }}
+            onUpdateCustomerName={(name) => {
+              setActiveBill((prev) => (prev ? { ...prev, customerName: name } : null));
+            }}
+            onConfirmBill={handleConfirmBill}
+          />
+        </View>
       </SafeAreaView>
     </View>
   );
@@ -959,6 +1005,10 @@ const styles = StyleSheet.create({
     width: '100%',
     overflow: 'hidden',
     ...(Platform.OS === 'web' ? SHADOWS.floating : {}),
+  },
+  shellInner: {
+    flex: 1,
+    position: 'relative',
   },
   flagStrip: {
     backgroundColor: COLORS.surfaceSubtle,

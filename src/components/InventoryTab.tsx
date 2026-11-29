@@ -8,12 +8,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { formatQty, formatRs } from '../core/billing';
 import { SAMPLE_PRODUCT_PHOTO_URI } from '../core/seed';
 import type { CatalogItem, DraftSku, ShopMemoryRule } from '../core/types';
-import { COLORS, SIZES, TYPE } from './theme';
+import { Icon } from './Icons';
+import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
 
 interface InventoryTabProps {
   catalog: CatalogItem[];
@@ -45,7 +45,7 @@ export function InventoryTab({
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
         setPhotoFeedback(
-          'Photo permission denied — use 1-Tap Sample Photo Publish instead.',
+          'Photo permission denied — use Sample Photo Publish instead.',
         );
         return;
       }
@@ -56,11 +56,11 @@ export function InventoryTab({
       });
       if (!result.canceled && result.assets[0]?.uri) {
         onPublishDraft(draftId, result.assets[0].uri);
-        setPhotoFeedback('Draft SKU published to live stock with photo.');
+        setPhotoFeedback('Draft SKU published to live stock.');
       }
     } catch {
       setPhotoFeedback(
-        'Image picker unavailable on this device — use 1-Tap Sample Photo Publish.',
+        'Image picker unavailable here — use Sample Photo Publish.',
       );
     }
   };
@@ -79,30 +79,40 @@ export function InventoryTab({
       style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
     >
       {/* Draft SKUs */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Draft SKUs (Add Photo Later)</Text>
-          <Text style={styles.countText}>{draftSkus.length}</Text>
+          <Text style={styles.sectionTitle}>Draft SKUs</Text>
+          <View style={styles.pillCount}>
+            <Text style={styles.pillCountText}>{draftSkus.length} pending</Text>
+          </View>
         </View>
 
         {photoFeedback ? (
           <View style={styles.noticeBox}>
+            <Icon name="check-circle" size={18} color={COLORS.successDark} />
             <Text style={styles.noticeText}>{photoFeedback}</Text>
           </View>
         ) : null}
 
         {draftSkus.length === 0 ? (
-          <View style={styles.emptyBox}>
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIconWrap}>
+              <Icon name="camera" size={22} color={COLORS.inkMuted} />
+            </View>
             <Text style={styles.emptyText}>
-              No draft items yet. Tap "New Draft SKU" on the workbench or dictate a new item.
+              No draft items yet. Tap "New Draft SKU" on the workbench or dictate a new item to save it here.
             </Text>
           </View>
         ) : (
           draftSkus.map((draft) => (
-            <View key={draft.id} style={styles.draftRow}>
-              <View style={styles.rowTop}>
+            <View key={draft.id} style={styles.draftCard}>
+              <View style={styles.draftTop}>
+                <View style={styles.draftBadgeIcon}>
+                  <Icon name="camera" size={20} color={COLORS.warning} />
+                </View>
                 <View style={styles.rowTitleWrap}>
                   <Text style={styles.itemName}>{draft.name}</Text>
                   <Text style={styles.itemMeta}>
@@ -121,11 +131,7 @@ export function InventoryTab({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <MaterialCommunityIcons
-                    name="image-plus"
-                    size={20}
-                    color={COLORS.ink}
-                  />
+                  <Icon name="image" size={18} color={COLORS.ink} />
                   <Text style={styles.pickPhotoText}>Pick Photo</Text>
                 </Pressable>
 
@@ -141,12 +147,8 @@ export function InventoryTab({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <MaterialCommunityIcons
-                    name="check-decagram"
-                    size={20}
-                    color={COLORS.primaryTextOnDark}
-                  />
-                  <Text style={styles.samplePublishText}>Sample Photo Publish</Text>
+                  <Icon name="check" size={18} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={styles.samplePublishText}>Sample Publish</Text>
                 </Pressable>
               </View>
             </View>
@@ -158,81 +160,93 @@ export function InventoryTab({
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Live Stock</Text>
-          <Text style={styles.countText}>{catalog.length} items</Text>
+          <View style={styles.pillCount}>
+            <Text style={styles.pillCountText}>{catalog.length} items</Text>
+          </View>
         </View>
 
-        {catalog.map((item) => {
-          const step = item.unit === 'kg' ? 0.5 : 1;
-          const isLow = item.stock <= 2;
-          const isRealPhoto =
-            Boolean(item.photoUri) &&
-            item.photoUri !== SAMPLE_PRODUCT_PHOTO_URI;
+        <View style={styles.groupedCard}>
+          {catalog.map((item, idx) => {
+            const step = item.unit === 'kg' ? 0.5 : 1;
+            const isLow = item.stock <= 2;
+            const isRealPhoto =
+              Boolean(item.photoUri) &&
+              item.photoUri !== SAMPLE_PRODUCT_PHOTO_URI;
 
-          return (
-            <View key={item.id} style={styles.stockRow}>
-              <View style={styles.stockLeft}>
-                {isRealPhoto && item.photoUri ? (
-                  <Image
-                    source={{ uri: item.photoUri }}
-                    style={styles.thumb}
-                  />
-                ) : item.photoUri === SAMPLE_PRODUCT_PHOTO_URI ? (
-                  <View style={styles.sampleThumb}>
-                    <MaterialCommunityIcons
-                      name="shopping-outline"
-                      size={24}
-                      color={COLORS.primary}
+            return (
+              <View
+                key={item.id}
+                style={[
+                  styles.stockRow,
+                  idx > 0 && styles.rowDivider,
+                ]}
+              >
+                <View style={styles.stockLeft}>
+                  {isRealPhoto && item.photoUri ? (
+                    <Image
+                      source={{ uri: item.photoUri }}
+                      style={styles.thumb}
                     />
-                  </View>
-                ) : null}
+                  ) : item.photoUri === SAMPLE_PRODUCT_PHOTO_URI ? (
+                    <View style={styles.sampleThumb}>
+                      <Icon name="package" size={20} color={COLORS.primary} />
+                    </View>
+                  ) : null}
 
-                <View style={styles.rowTitleWrap}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  <Text style={styles.itemMeta}>
-                    {formatRs(item.pricePaise)}
-                    {item.unit === 'kg' ? '/kg' : ''} ·{' '}
-                    <Text style={isLow ? styles.lowStockText : styles.okStockText}>
-                      {formatQty(item.stock, item.unit)} in stock
-                    </Text>
-                  </Text>
+                  <View style={styles.rowTitleWrap}>
+                    <Text style={styles.itemName}>{item.name}</Text>
+                    <View style={styles.metaRow}>
+                      <Text style={styles.priceText}>
+                        {formatRs(item.pricePaise)}
+                        {item.unit === 'kg' ? '/kg' : ''}
+                      </Text>
+                      <View
+                        style={[
+                          styles.stockPill,
+                          isLow ? styles.stockPillLow : styles.stockPillOk,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.stockPillText,
+                            isLow ? styles.lowStockText : styles.okStockText,
+                          ]}
+                        >
+                          {formatQty(item.stock, item.unit)} left
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.stepper}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Decrease stock for ${item.name}`}
+                    onPress={() => onAdjustStock(item.id, -step)}
+                    style={({ pressed }) => [
+                      styles.stepBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Icon name="minus" size={18} color={COLORS.ink} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Increase stock for ${item.name}`}
+                    onPress={() => onAdjustStock(item.id, step)}
+                    style={({ pressed }) => [
+                      styles.stepBtn,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Icon name="plus" size={18} color={COLORS.ink} />
+                  </Pressable>
                 </View>
               </View>
-
-              <View style={styles.stepper}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Decrease stock for ${item.name}`}
-                  onPress={() => onAdjustStock(item.id, -step)}
-                  style={({ pressed }) => [
-                    styles.stepBtn,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name="minus"
-                    size={22}
-                    color={COLORS.ink}
-                  />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Increase stock for ${item.name}`}
-                  onPress={() => onAdjustStock(item.id, step)}
-                  style={({ pressed }) => [
-                    styles.stepBtn,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name="plus"
-                    size={22}
-                    color={COLORS.ink}
-                  />
-                </Pressable>
-              </View>
-            </View>
-          );
-        })}
+            );
+          })}
+        </View>
       </View>
 
       {/* Shop Memory Rules */}
@@ -251,13 +265,9 @@ export function InventoryTab({
               pressed && styles.pressed,
             ]}
           >
-            <MaterialCommunityIcons
-              name={showAddRule ? 'close' : 'plus'}
-              size={20}
-              color={COLORS.primaryTextOnDark}
-            />
+            <Icon name={showAddRule ? 'close' : 'plus'} size={16} color="#FFFFFF" />
             <Text style={styles.addRuleBtnText}>
-              {showAddRule ? 'Close' : '+ Add Rule'}
+              {showAddRule ? 'Close' : 'Add Rule'}
             </Text>
           </Pressable>
         </View>
@@ -267,11 +277,11 @@ export function InventoryTab({
             <TextInput
               value={rulePhrase}
               onChangeText={setRulePhrase}
-              placeholder='Nickname (e.g. "bada pillow")'
-              placeholderTextColor={COLORS.inkSecondary}
+              placeholder='Customer nickname (e.g. "bada pillow")'
+              placeholderTextColor={COLORS.inkMuted}
               style={styles.ruleInput}
             />
-            <Text style={styles.pickLabel}>Maps to item:</Text>
+            <Text style={styles.pickLabel}>Maps to catalog item</Text>
             <View style={styles.itemChips}>
               {catalog.map((item) => {
                 const active = (selectedItemId || catalog[0]?.id) === item.id;
@@ -312,29 +322,36 @@ export function InventoryTab({
           </View>
         ) : null}
 
-        {memoryRules.map((rule) => (
-          <View key={rule.id} style={styles.memoryRow}>
-            <View style={styles.rowTitleWrap}>
-              <Text style={styles.memoryPhrase}>"{rule.phrase}"</Text>
-              <Text style={styles.memoryTarget}>Maps to: {rule.itemName}</Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove memory rule ${rule.phrase}`}
-              onPress={() => onRemoveMemoryRule(rule.id)}
-              style={({ pressed }) => [
-                styles.deleteRuleBtn,
-                pressed && styles.pressed,
+        <View style={styles.groupedCard}>
+          {memoryRules.map((rule, idx) => (
+            <View
+              key={rule.id}
+              style={[
+                styles.memoryRow,
+                idx > 0 && styles.rowDivider,
               ]}
             >
-              <MaterialCommunityIcons
-                name="trash-can-outline"
-                size={22}
-                color={COLORS.danger}
-              />
-            </Pressable>
-          </View>
-        ))}
+              <View style={styles.memoryIconWrap}>
+                <Icon name="sparkle" size={18} color={COLORS.successDark} />
+              </View>
+              <View style={styles.rowTitleWrap}>
+                <Text style={styles.memoryPhrase}>"{rule.phrase}"</Text>
+                <Text style={styles.memoryTarget}>→ {rule.itemName}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove memory rule ${rule.phrase}`}
+                onPress={() => onRemoveMemoryRule(rule.id)}
+                style={({ pressed }) => [
+                  styles.deleteRuleBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon name="trash" size={18} color={COLORS.danger} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
       </View>
     </ScrollView>
   );
@@ -347,7 +364,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: SIZES.padMd,
-    gap: 22,
+    gap: 20,
     paddingBottom: 32,
   },
   section: {
@@ -358,79 +375,104 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontSize: TYPE.heading,
-    fontWeight: '800',
+    fontSize: 18,
+    fontWeight: '700',
     color: COLORS.ink,
     flex: 1,
   },
-  countText: {
-    fontSize: TYPE.label,
+  pillCount: {
+    backgroundColor: COLORS.surfaceTrack,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: SIZES.radiusPill,
+  },
+  pillCountText: {
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
   noticeBox: {
     backgroundColor: COLORS.successSoft,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: COLORS.successBorder,
     borderRadius: SIZES.radius,
     padding: 12,
-  },
-  noticeText: {
-    fontSize: TYPE.label,
-    fontWeight: '700',
-    color: COLORS.successDark,
-  },
-  emptyBox: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    borderRadius: SIZES.radius,
-    padding: SIZES.padMd,
-  },
-  emptyText: {
-    fontSize: TYPE.label,
-    lineHeight: 24,
-    color: COLORS.inkSecondary,
-    fontWeight: '600',
-  },
-  draftRow: {
-    backgroundColor: COLORS.warningSoft,
-    borderWidth: 2,
-    borderColor: COLORS.warningBorder,
-    borderRadius: SIZES.radius,
-    padding: SIZES.padMd,
-    gap: 12,
-  },
-  rowTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.successDark,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: SIZES.radius,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    ...SHADOWS.card,
+  },
+  emptyIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.bg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyText: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 22,
+    color: COLORS.inkSecondary,
+    fontWeight: '500',
+  },
+  draftCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.warningBorder,
+    borderRadius: SIZES.radius,
+    padding: 14,
+    gap: 12,
+    ...SHADOWS.card,
+  },
+  draftTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  draftBadgeIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.warningSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   rowTitleWrap: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   itemName: {
-    fontSize: TYPE.body,
-    fontWeight: '800',
+    fontSize: 18,
+    fontWeight: '700',
     color: COLORS.ink,
   },
   itemMeta: {
-    fontSize: TYPE.label,
+    fontSize: 14,
     fontWeight: '600',
     color: COLORS.inkSecondary,
     fontVariant: ['tabular-nums'],
-  },
-  lowStockText: {
-    color: COLORS.danger,
-    fontWeight: '800',
-  },
-  okStockText: {
-    color: COLORS.successDark,
-    fontWeight: '800',
   },
   draftActions: {
     flexDirection: 'row',
@@ -438,11 +480,11 @@ const styles = StyleSheet.create({
   },
   pickPhotoBtn: {
     flex: 1,
-    minHeight: SIZES.minTarget,
-    backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
-    borderRadius: SIZES.radius,
+    minHeight: 52,
+    backgroundColor: COLORS.bg,
+    borderRadius: SIZES.radiusSm,
+    borderWidth: 1,
+    borderColor: COLORS.hairlineStrong,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -450,15 +492,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   pickPhotoText: {
-    fontSize: TYPE.label,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: COLORS.ink,
   },
   samplePublishBtn: {
-    flex: 1.4,
-    minHeight: SIZES.minTarget,
-    backgroundColor: COLORS.success,
-    borderRadius: SIZES.radius,
+    flex: 1.25,
+    minHeight: 52,
+    backgroundColor: COLORS.primary,
+    borderRadius: SIZES.radiusSm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -466,16 +508,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   samplePublishText: {
-    fontSize: TYPE.label,
-    fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  groupedCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: SIZES.radius,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    overflow: 'hidden',
+    ...SHADOWS.card,
+  },
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.hairline,
   },
   stockRow: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.borderStrong,
-    borderRadius: SIZES.radius,
-    padding: SIZES.padMd,
+    padding: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -488,72 +538,103 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   thumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
   },
   sampleThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
     backgroundColor: COLORS.primarySoft,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  priceText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  stockPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: SIZES.radiusPill,
+  },
+  stockPillOk: {
+    backgroundColor: COLORS.successSoft,
+  },
+  stockPillLow: {
+    backgroundColor: COLORS.dangerSoft,
+  },
+  stockPillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  lowStockText: {
+    color: COLORS.danger,
+  },
+  okStockText: {
+    color: COLORS.successDark,
   },
   stepper: {
     flexDirection: 'row',
     gap: 6,
   },
   stepBtn: {
-    width: SIZES.minTarget,
-    height: SIZES.minTarget,
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1.5,
-    borderColor: COLORS.borderStrong,
-    borderRadius: SIZES.radius,
+    width: 46,
+    height: 46,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
   },
   addRuleBtn: {
-    minHeight: SIZES.minTarget,
+    minHeight: 44,
     paddingHorizontal: 14,
-    backgroundColor: COLORS.ink,
-    borderRadius: SIZES.radius,
+    backgroundColor: COLORS.primary,
+    borderRadius: SIZES.radiusPill,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   addRuleBtnText: {
-    fontSize: TYPE.label,
-    fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   addRuleForm: {
     backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
     borderRadius: SIZES.radius,
-    padding: SIZES.padMd,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    padding: 14,
     gap: 12,
+    ...SHADOWS.card,
   },
   ruleInput: {
-    minHeight: SIZES.minTarget,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    borderRadius: SIZES.radius,
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: COLORS.hairlineStrong,
+    borderRadius: SIZES.radiusSm,
     paddingHorizontal: 12,
-    fontSize: TYPE.body,
+    fontSize: 17,
     color: COLORS.ink,
     backgroundColor: COLORS.bg,
   },
   pickLabel: {
-    fontSize: TYPE.label,
+    fontSize: 14,
     fontWeight: '700',
-    color: COLORS.ink,
+    color: COLORS.inkSecondary,
   },
   itemChips: {
     flexDirection: 'row',
@@ -561,70 +642,71 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemChip: {
-    minHeight: 48,
+    minHeight: 42,
     paddingHorizontal: 12,
-    borderRadius: SIZES.radius,
-    borderWidth: 1.5,
-    borderColor: COLORS.borderStrong,
+    borderRadius: SIZES.radiusPill,
+    borderWidth: 1,
+    borderColor: COLORS.hairlineStrong,
     backgroundColor: COLORS.bg,
     justifyContent: 'center',
   },
   itemChipActive: {
-    backgroundColor: COLORS.successSoft,
-    borderColor: COLORS.successBorder,
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
   },
   itemChipText: {
-    fontSize: TYPE.label,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: COLORS.ink,
   },
   itemChipTextActive: {
-    color: COLORS.successDark,
-    fontWeight: '800',
+    color: COLORS.primary,
+    fontWeight: '700',
   },
   saveRuleBtn: {
     minHeight: SIZES.minTarget,
     backgroundColor: COLORS.primary,
-    borderRadius: SIZES.radius,
+    borderRadius: SIZES.radiusPill,
     justifyContent: 'center',
     alignItems: 'center',
   },
   saveRuleBtnDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: '#94A3B8',
   },
   saveRuleText: {
-    fontSize: TYPE.body,
-    fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   memoryRow: {
-    backgroundColor: COLORS.successSoft,
-    borderWidth: 1.5,
-    borderColor: COLORS.successBorder,
-    borderRadius: SIZES.radius,
-    padding: SIZES.padMd,
+    padding: 13,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 10,
   },
-  memoryPhrase: {
-    fontSize: TYPE.body,
-    fontWeight: '800',
-    color: COLORS.successDark,
+  memoryIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.successSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  memoryTarget: {
-    fontSize: TYPE.label,
+  memoryPhrase: {
+    fontSize: 17,
     fontWeight: '700',
     color: COLORS.ink,
   },
+  memoryTarget: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.successDark,
+  },
   deleteRuleBtn: {
-    width: SIZES.minTarget,
-    height: SIZES.minTarget,
-    borderRadius: SIZES.radius,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.dangerBorder,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.dangerSoft,
     justifyContent: 'center',
     alignItems: 'center',
   },

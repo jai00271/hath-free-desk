@@ -14,16 +14,16 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   SafeAreaProvider,
   SafeAreaView,
 } from 'react-native-safe-area-context';
 import { Header } from './src/components/Header';
+import { Icon } from './src/components/Icons';
 import { LiveWorkbenchTab } from './src/components/LiveWorkbenchTab';
 import { InventoryTab } from './src/components/InventoryTab';
 import { BillSheet } from './src/components/BillSheet';
-import { COLORS, SIZES, TYPE } from './src/components/theme';
+import { COLORS, SHADOWS, SIZES } from './src/components/theme';
 import {
   confirmBillInStore,
   formatRs,
@@ -675,179 +675,185 @@ function HathFreeDeskApp() {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-      <StatusBar style="dark" />
+    <View style={styles.webBackdrop}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
+        <StatusBar style="light" />
 
-      <Header
-        storeName={store.storeName}
-        todayPaidPaise={store.todayPaidPaise}
-        todayBaakiPaise={store.todayBaakiPaise}
-        isRecording={isRecording}
-        recordingSeconds={recordingSeconds}
-        upiId={store.upiId}
-        onUpdateUpiId={(nextUpi) => persistStore({ ...store, upiId: nextUpi })}
-        onResetDemo={() => void handleResetDemo()}
-        onMicPillPress={handleMicPillPress}
-      />
-
-      {/* Optional feature-flag strip (visible only when enabled via env) */}
-      {(FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ||
-        FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE) ? (
-        <View style={styles.flagStrip}>
-          <Text style={styles.flagText}>
-            Expo Dev Build flags:{' '}
-            {FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ? 'BT Trigger ON ' : ''}
-            {FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE ? 'Android Share ON' : ''}
-          </Text>
-        </View>
-      ) : null}
-
-      {/* 2 Primary Tabs */}
-      <View style={styles.tabBar}>
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'workbench' }}
-          onPress={() => {
-            clearTimersAndSpeech();
-            triggerHaptic('tap');
-            setActiveTab('workbench');
-          }}
-          style={[
-            styles.tabBtn,
-            activeTab === 'workbench' && styles.tabBtnActive,
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="microphone-message"
-            size={22}
-            color={
-              activeTab === 'workbench'
-                ? COLORS.primaryTextOnDark
-                : COLORS.ink
-            }
-          />
-          <Text
-            style={[
-              styles.tabText,
-              activeTab === 'workbench' && styles.tabTextActive,
-            ]}
-          >
-            Live Workbench
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'inventory' }}
-          onPress={() => {
-            clearTimersAndSpeech();
-            triggerHaptic('tap');
-            setActiveTab('inventory');
-          }}
-          style={[
-            styles.tabBtn,
-            activeTab === 'inventory' && styles.tabBtnActive,
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="package-variant-closed"
-            size={22}
-            color={
-              activeTab === 'inventory'
-                ? COLORS.primaryTextOnDark
-                : COLORS.ink
-            }
-          />
-          <Text
-            style={[
-              styles.tabText,
-              activeTab === 'inventory' && styles.tabTextActive,
-            ]}
-          >
-            Stock, Drafts & Memory
-            {store.draftSkus.length > 0 ? ` (${store.draftSkus.length})` : ''}
-          </Text>
-        </Pressable>
-      </View>
-
-      {activeTab === 'workbench' ? (
-        <LiveWorkbenchTab
-          queue={store.queue}
-          segments={segments}
-          visibleWordLimit={visibleWordLimit}
-          transcriptSource={transcriptSource}
-          statusBanner={statusBanner}
+        <Header
+          storeName={store.storeName}
+          todayPaidPaise={store.todayPaidPaise}
+          todayBaakiPaise={store.todayBaakiPaise}
           isRecording={isRecording}
           recordingSeconds={recordingSeconds}
-          isSpeakingConfirmation={isSpeakingConfirmation}
-          canUndo={undoStack.length > 0}
-          activeBill={activeBill}
-          draftSkuCount={store.draftSkus.length}
-          onSelectQueueCard={handleSelectQueueCard}
-          onPushToTalkPress={() => void handlePushToTalkPress()}
-          onSubmitTypedText={handleTypedSubmit}
-          onTriggerDemoClip={handleTriggerDemoClip}
-          onUndoLastAction={handleUndoLastAction}
-          onReopenBill={() => {
-            clearTimersAndSpeech();
-            setBillSheetVisible(true);
-          }}
-          onJumpToInventory={() => {
-            clearTimersAndSpeech();
-            setActiveTab('inventory');
-          }}
+          upiId={store.upiId}
+          onUpdateUpiId={(nextUpi) => persistStore({ ...store, upiId: nextUpi })}
+          onResetDemo={() => void handleResetDemo()}
+          onMicPillPress={handleMicPillPress}
         />
-      ) : (
-        <InventoryTab
-          catalog={store.catalog}
-          draftSkus={store.draftSkus}
-          memoryRules={store.memoryRules}
-          onAdjustStock={handleAdjustStock}
-          onPublishDraft={handlePublishDraft}
-          onAddMemoryRule={handleAddMemoryRule}
-          onRemoveMemoryRule={handleRemoveMemoryRule}
-        />
-      )}
 
-      <BillSheet
-        visible={billSheetVisible}
-        bill={activeBill}
-        upiId={store.upiId}
-        isRecording={isRecording}
-        recordingSeconds={recordingSeconds}
-        visibleWordLimit={visibleWordLimit}
-        statusBanner={statusBanner}
-        onClose={() => {
-          clearTimersAndSpeech();
-          setBillSheetVisible(false);
-        }}
-        onVoiceUndoMicPress={() => void handlePushToTalkPress()}
-        onQuickVoiceCommand={(cmd) => {
-          triggerHaptic('tap');
-          runParsedUtterance(cmd, { sourceLabel: 'Voice Undo' });
-        }}
-        onToggleOutOfStock={(lineId) => {
-          clearTimersAndSpeech();
-          triggerHaptic('tap');
-          setActiveBill((prev) => (prev ? toggleBillLineOutOfStock(prev, lineId) : null));
-        }}
-        onChangeLineQty={(lineId, nextQty) => {
-          clearTimersAndSpeech();
-          triggerHaptic('tap');
-          setActiveBill((prev) => (prev ? updateBillLineQuantity(prev, lineId, nextQty) : null));
-        }}
-        onSetPaymentMode={(mode, paidPaise) => {
-          clearTimersAndSpeech();
-          setActiveBill((prev) =>
-            prev ? setBillPaymentMode(prev, mode, paidPaise) : null,
-          );
-        }}
-        onUpdatePhone={(phone) => {
-          setActiveBill((prev) => (prev ? { ...prev, phone } : null));
-        }}
-        onConfirmBill={handleConfirmBill}
-      />
-    </SafeAreaView>
+        {/* Optional feature-flag strip (visible only when enabled via env) */}
+        {(FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ||
+          FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE) ? (
+          <View style={styles.flagStrip}>
+            <Text style={styles.flagText}>
+              Expo Dev Build flags:{' '}
+              {FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ? 'BT Trigger ON ' : ''}
+              {FEATURE_FLAGS.ENABLE_ANDROID_SHARE_INTAKE ? 'Android Share ON' : ''}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Modern Segmented 2-Tab Switcher */}
+        <View style={styles.tabBarWrap}>
+          <View style={styles.tabTrack}>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 'workbench' }}
+              onPress={() => {
+                clearTimersAndSpeech();
+                triggerHaptic('tap');
+                setActiveTab('workbench');
+              }}
+              style={[
+                styles.tabBtn,
+                activeTab === 'workbench' && styles.tabBtnActive,
+              ]}
+            >
+              <Icon
+                name="mic"
+                size={18}
+                color={
+                  activeTab === 'workbench'
+                    ? COLORS.primary
+                    : COLORS.inkSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'workbench' && styles.tabTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Live Workbench
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 'inventory' }}
+              onPress={() => {
+                clearTimersAndSpeech();
+                triggerHaptic('tap');
+                setActiveTab('inventory');
+              }}
+              style={[
+                styles.tabBtn,
+                activeTab === 'inventory' && styles.tabBtnActive,
+              ]}
+            >
+              <Icon
+                name="package"
+                size={18}
+                color={
+                  activeTab === 'inventory'
+                    ? COLORS.primary
+                    : COLORS.inkSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'inventory' && styles.tabTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                Stock & Memory
+                {store.draftSkus.length > 0 ? ` (${store.draftSkus.length})` : ''}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {activeTab === 'workbench' ? (
+          <LiveWorkbenchTab
+            queue={store.queue}
+            segments={segments}
+            visibleWordLimit={visibleWordLimit}
+            transcriptSource={transcriptSource}
+            statusBanner={statusBanner}
+            isRecording={isRecording}
+            recordingSeconds={recordingSeconds}
+            isSpeakingConfirmation={isSpeakingConfirmation}
+            canUndo={undoStack.length > 0}
+            activeBill={activeBill}
+            draftSkuCount={store.draftSkus.length}
+            onSelectQueueCard={handleSelectQueueCard}
+            onPushToTalkPress={() => void handlePushToTalkPress()}
+            onSubmitTypedText={handleTypedSubmit}
+            onTriggerDemoClip={handleTriggerDemoClip}
+            onUndoLastAction={handleUndoLastAction}
+            onReopenBill={() => {
+              clearTimersAndSpeech();
+              setBillSheetVisible(true);
+            }}
+            onJumpToInventory={() => {
+              clearTimersAndSpeech();
+              setActiveTab('inventory');
+            }}
+          />
+        ) : (
+          <InventoryTab
+            catalog={store.catalog}
+            draftSkus={store.draftSkus}
+            memoryRules={store.memoryRules}
+            onAdjustStock={handleAdjustStock}
+            onPublishDraft={handlePublishDraft}
+            onAddMemoryRule={handleAddMemoryRule}
+            onRemoveMemoryRule={handleRemoveMemoryRule}
+          />
+        )}
+
+        <BillSheet
+          visible={billSheetVisible}
+          bill={activeBill}
+          upiId={store.upiId}
+          isRecording={isRecording}
+          recordingSeconds={recordingSeconds}
+          visibleWordLimit={visibleWordLimit}
+          statusBanner={statusBanner}
+          onClose={() => {
+            clearTimersAndSpeech();
+            setBillSheetVisible(false);
+          }}
+          onVoiceUndoMicPress={() => void handlePushToTalkPress()}
+          onQuickVoiceCommand={(cmd) => {
+            triggerHaptic('tap');
+            runParsedUtterance(cmd, { sourceLabel: 'Voice Undo' });
+          }}
+          onToggleOutOfStock={(lineId) => {
+            clearTimersAndSpeech();
+            triggerHaptic('tap');
+            setActiveBill((prev) => (prev ? toggleBillLineOutOfStock(prev, lineId) : null));
+          }}
+          onChangeLineQty={(lineId, nextQty) => {
+            clearTimersAndSpeech();
+            triggerHaptic('tap');
+            setActiveBill((prev) => (prev ? updateBillLineQuantity(prev, lineId, nextQty) : null));
+          }}
+          onSetPaymentMode={(mode, paidPaise) => {
+            clearTimersAndSpeech();
+            setActiveBill((prev) =>
+              prev ? setBillPaymentMode(prev, mode, paidPaise) : null,
+            );
+          }}
+          onUpdatePhone={(phone) => {
+            setActiveBill((prev) => (prev ? { ...prev, phone } : null));
+          }}
+          onConfirmBill={handleConfirmBill}
+        />
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -860,57 +866,67 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  webBackdrop: {
+    flex: 1,
+    backgroundColor: Platform.OS === 'web' ? COLORS.webBackdrop : COLORS.brandBar,
+    alignItems: 'center',
+  },
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.surface,
-    maxWidth: Platform.OS === 'web' ? 520 : undefined,
+    backgroundColor: COLORS.bg,
+    maxWidth: Platform.OS === 'web' ? 440 : undefined,
     width: '100%',
-    alignSelf: 'center',
+    overflow: 'hidden',
+    ...(Platform.OS === 'web' ? SHADOWS.floating : {}),
   },
   flagStrip: {
-    backgroundColor: COLORS.surfaceMuted,
+    backgroundColor: COLORS.surfaceSubtle,
     paddingHorizontal: SIZES.padMd,
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.hairline,
   },
   flagText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
     color: COLORS.inkSecondary,
   },
-  tabBar: {
-    flexDirection: 'row',
+  tabBarWrap: {
     backgroundColor: COLORS.surface,
-    borderBottomWidth: 2,
-    borderBottomColor: COLORS.borderStrong,
-    padding: 8,
-    gap: 8,
+    paddingHorizontal: SIZES.padMd,
+    paddingTop: 8,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.hairline,
+  },
+  tabTrack: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceTrack,
+    borderRadius: SIZES.radiusPill,
+    padding: 4,
+    gap: 4,
   },
   tabBtn: {
     flex: 1,
-    minHeight: SIZES.minTarget,
-    borderRadius: SIZES.radius,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.bg,
+    minHeight: 48,
+    borderRadius: SIZES.radiusPill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
     paddingHorizontal: 10,
   },
   tabBtnActive: {
-    backgroundColor: COLORS.ink,
-    borderColor: COLORS.ink,
+    backgroundColor: COLORS.surface,
+    ...SHADOWS.card,
   },
   tabText: {
-    fontSize: TYPE.label,
-    fontWeight: '800',
-    color: COLORS.ink,
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
     flexShrink: 1,
   },
   tabTextActive: {
-    color: COLORS.primaryTextOnDark,
+    color: COLORS.ink,
   },
 });

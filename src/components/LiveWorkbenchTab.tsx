@@ -7,12 +7,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { DEMO_CLIPS } from '../core/seed';
 import type { ActiveBill, DemoClip, QueueCard, TranscriptSegment } from '../core/types';
 import { formatRs } from '../core/billing';
+import { Icon } from './Icons';
 import { TranscriptBox } from './TranscriptBox';
-import { COLORS, SIZES, TYPE } from './theme';
+import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
 
 interface LiveWorkbenchTabProps {
   queue: QueueCard[];
@@ -34,6 +34,13 @@ interface LiveWorkbenchTabProps {
   onReopenBill: () => void;
   onJumpToInventory: () => void;
 }
+
+const WAVE_BARS = [6, 12, 18, 10, 16, 20, 9, 15, 19, 11, 14, 8, 17, 13, 7, 12];
+const AVATAR_PALETTE = [
+  { bg: '#FEF3C7', text: '#92400E' },
+  { bg: '#E0E7FF', text: '#3730A3' },
+  { bg: '#DCFCE7', text: '#065F46' },
+];
 
 export function LiveWorkbenchTab({
   queue,
@@ -70,87 +77,131 @@ export function LiveWorkbenchTab({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>WhatsApp Voice-Note Queue</Text>
-          <Text style={styles.sectionCount}>{queue.length} notes</Text>
+          <Text style={styles.sectionTitle}>WhatsApp Voice Notes</Text>
+          <View style={styles.countPill}>
+            <Text style={styles.sectionCount}>{queue.length} forwarded</Text>
+          </View>
         </View>
 
         <View style={styles.queueList}>
-          {queue.map((card) => (
-            <Pressable
-              key={card.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Play voice note from ${card.customerName}, ${card.summaryAmountLabel}`}
-              onPress={() => onSelectQueueCard(card)}
-              style={({ pressed }) => [
-                styles.queueCard,
-                card.processed && styles.queueCardProcessed,
-                pressed && styles.cardPressed,
-              ]}
-            >
-              <View style={styles.queueTopRow}>
-                <View style={styles.queueNameWrap}>
-                  <MaterialCommunityIcons
-                    name={card.processed ? 'check-circle' : 'play-circle'}
-                    size={26}
-                    color={card.processed ? COLORS.success : COLORS.primary}
-                  />
-                  <Text style={styles.queueCustomer}>{card.customerName}</Text>
+          {queue.map((card, index) => {
+            const avatar = AVATAR_PALETTE[index % AVATAR_PALETTE.length];
+            const initial = card.customerName.trim().charAt(0).toUpperCase();
+            return (
+              <Pressable
+                key={card.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Play voice note from ${card.customerName}, ${card.summaryAmountLabel}`}
+                onPress={() => onSelectQueueCard(card)}
+                style={({ pressed }) => [
+                  styles.queueCard,
+                  card.processed && styles.queueCardProcessed,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <View style={styles.queueHeader}>
+                  <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
+                    <Text style={[styles.avatarText, { color: avatar.text }]}>
+                      {initial}
+                    </Text>
+                  </View>
+
+                  <View style={styles.queueIdentity}>
+                    <View style={styles.nameLine}>
+                      <Text style={styles.queueCustomer}>{card.customerName}</Text>
+                      <Text style={styles.queueTime}>{card.receivedLabel}</Text>
+                    </View>
+                    <View style={styles.badgeRow}>
+                      <View
+                        style={[
+                          styles.amountBadge,
+                          card.badgeType === 'paid'
+                            ? styles.amountBadgePaid
+                            : styles.amountBadgeBaaki,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.amountBadgeText,
+                            card.badgeType === 'paid'
+                              ? styles.amountBadgeTextPaid
+                              : styles.amountBadgeTextBaaki,
+                          ]}
+                        >
+                          {card.summaryAmountLabel}
+                        </Text>
+                      </View>
+                      {card.processed ? (
+                        <View style={styles.doneChip}>
+                          <Icon name="check" size={13} color={COLORS.successDark} strokeWidth={2.5} />
+                          <Text style={styles.doneChipText}>Billed</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
                 </View>
 
-                <View
-                  style={[
-                    styles.amountBadge,
-                    card.badgeType === 'paid'
-                      ? styles.amountBadgePaid
-                      : styles.amountBadgeBaaki,
-                  ]}
-                >
-                  <Text
+                {/* Authentic WhatsApp-style voice note mini bar */}
+                <View style={styles.voiceBubble}>
+                  <View
                     style={[
-                      styles.amountBadgeText,
-                      card.badgeType === 'paid'
-                        ? styles.amountBadgeTextPaid
-                        : styles.amountBadgeTextBaaki,
+                      styles.playCircle,
+                      card.processed && styles.playCircleDone,
                     ]}
                   >
-                    {card.summaryAmountLabel}
-                  </Text>
+                    <Icon
+                      name={card.processed ? 'check' : 'play'}
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                  <View style={styles.waveRow}>
+                    {WAVE_BARS.map((h, i) => (
+                      <View
+                        key={i}
+                        style={[
+                          styles.waveBar,
+                          { height: h },
+                          card.processed && styles.waveBarDone,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                  <Text style={styles.voiceDuration}>{card.durationLabel}</Text>
                 </View>
-              </View>
 
-              <Text style={styles.queueQuote} numberOfLines={1}>
-                "{card.transcript}"
-              </Text>
-
-              <View style={styles.queueMetaRow}>
-                <Text style={styles.queueMetaText}>
-                  Voice note {card.durationLabel} · {card.receivedLabel}
+                <Text style={styles.queueQuote} numberOfLines={1}>
+                  "{card.transcript}"
                 </Text>
-                <Text style={styles.queueActionHint}>
-                  {card.processed ? 'Billed — Tap to replay' : 'Tap to bill'}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
+              </Pressable>
+            );
+          })}
         </View>
 
         {statusBanner ? (
           <View style={styles.bannerBox}>
-            <MaterialCommunityIcons
-              name={isSpeakingConfirmation ? 'volume-high' : 'information-outline'}
-              size={22}
-              color={COLORS.ink}
-            />
+            <View style={styles.bannerIconWrap}>
+              <Icon
+                name={isSpeakingConfirmation ? 'volume' : 'sparkle'}
+                size={18}
+                color={COLORS.primary}
+              />
+            </View>
             <Text style={styles.bannerText}>{statusBanner}</Text>
             {canUndo ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Undo last voice action"
                 onPress={onUndoLastAction}
-                style={styles.bannerUndoBtn}
+                style={({ pressed }) => [
+                  styles.bannerUndoBtn,
+                  pressed && styles.cardPressed,
+                ]}
               >
+                <Icon name="undo" size={16} color="#FFFFFF" />
                 <Text style={styles.bannerUndoText}>Undo</Text>
               </Pressable>
             ) : null}
@@ -176,14 +227,11 @@ export function LiveWorkbenchTab({
                   pressed && styles.cardPressed,
                 ]}
               >
-                <MaterialCommunityIcons
-                  name="receipt-text-outline"
-                  size={22}
-                  color={COLORS.primaryTextOnDark}
-                />
+                <Icon name="receipt" size={20} color="#FFFFFF" />
                 <Text style={styles.quickOpenText}>
-                  Open Bill ({activeBill.customerName} · {formatRs(activeBill.totalPaise)})
+                  View Bill · {activeBill.customerName} ({formatRs(activeBill.totalPaise)})
                 </Text>
+                <Icon name="chevron-right" size={20} color="#FFFFFF" />
               </Pressable>
             ) : null}
 
@@ -197,20 +245,18 @@ export function LiveWorkbenchTab({
                   pressed && styles.cardPressed,
                 ]}
               >
-                <MaterialCommunityIcons
-                  name="camera-plus-outline"
-                  size={22}
-                  color={COLORS.warning}
-                />
+                <Icon name="camera" size={20} color={COLORS.warning} />
                 <Text style={styles.quickDraftText}>
-                  {draftSkuCount} Draft SKU — Add Photo
+                  {draftSkuCount} Draft SKU waiting for photo
                 </Text>
+                <Icon name="chevron-right" size={20} color={COLORS.warning} />
               </Pressable>
             ) : null}
           </View>
         ) : null}
       </ScrollView>
 
+      {/* Modern elevated bottom workbench dock */}
       <View style={styles.dock}>
         <Pressable
           accessibilityRole="button"
@@ -224,11 +270,14 @@ export function LiveWorkbenchTab({
             pressed && styles.pttPressed,
           ]}
         >
-          <MaterialCommunityIcons
-            name={isRecording ? 'stop-circle-outline' : 'microphone'}
-            size={28}
-            color={COLORS.primaryTextOnDark}
-          />
+          <View style={styles.pttIconBubble}>
+            <Icon
+              name={isRecording ? 'stop' : 'mic'}
+              size={24}
+              color="#FFFFFF"
+              strokeWidth={2.2}
+            />
+          </View>
           <Text style={styles.pttText}>
             {isRecording
               ? `Stop Recording (${recordingSeconds}s / 10s)`
@@ -236,12 +285,13 @@ export function LiveWorkbenchTab({
           </Text>
         </Pressable>
 
-        <View style={styles.typeRow}>
+        {/* WhatsApp-style pill composer */}
+        <View style={styles.composerRow}>
           <TextInput
             value={typedText}
             onChangeText={setTypedText}
             placeholder="Type Hinglish order or edit..."
-            placeholderTextColor={COLORS.inkSecondary}
+            placeholderTextColor={COLORS.inkMuted}
             style={styles.typeInput}
             returnKeyType="send"
             onSubmitEditing={handleSendTyped}
@@ -256,14 +306,11 @@ export function LiveWorkbenchTab({
               pressed && styles.cardPressed,
             ]}
           >
-            <MaterialCommunityIcons
-              name="send"
-              size={22}
-              color={COLORS.primaryTextOnDark}
-            />
+            <Icon name="send" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
 
+        {/* Quick demo clips */}
         <View style={styles.clipsRow}>
           {DEMO_CLIPS.map((clip) => (
             <Pressable
@@ -273,7 +320,7 @@ export function LiveWorkbenchTab({
               onPress={() => onTriggerDemoClip(clip)}
               style={({ pressed }) => [
                 styles.clipBtn,
-                pressed && styles.cardPressed,
+                pressed && styles.clipBtnPressed,
               ]}
             >
               <Text style={styles.clipBtnText} numberOfLines={2}>
@@ -297,23 +344,30 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: SIZES.padMd,
-    gap: 14,
+    gap: 12,
     paddingBottom: 20,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontSize: TYPE.heading,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '700',
     color: COLORS.ink,
   },
+  countPill: {
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: SIZES.radiusPill,
+  },
   sectionCount: {
-    fontSize: TYPE.label,
+    fontSize: 13,
     fontWeight: '700',
-    color: COLORS.inkSecondary,
+    color: COLORS.primary,
   },
   queueList: {
     gap: 10,
@@ -321,52 +375,74 @@ const styles = StyleSheet.create({
   queueCard: {
     minHeight: SIZES.minTarget,
     backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
     borderRadius: SIZES.radius,
-    padding: SIZES.padMd,
-    gap: 8,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    padding: 13,
+    gap: 9,
+    ...SHADOWS.card,
   },
   queueCardProcessed: {
     borderColor: COLORS.successBorder,
-    backgroundColor: '#F6FCF8',
+    backgroundColor: '#FAFDFB',
   },
   cardPressed: {
     opacity: 0.82,
+    transform: [{ scale: 0.99 }],
   },
-  queueTopRow: {
+  queueHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  queueIdentity: {
+    flex: 1,
+    gap: 4,
+  },
+  nameLine: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-  },
-  queueNameWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
   },
   queueCustomer: {
-    fontSize: TYPE.bodyLarge,
-    fontWeight: '800',
+    fontSize: TYPE.body,
+    fontWeight: '700',
     color: COLORS.ink,
+  },
+  queueTime: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.inkMuted,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   amountBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 3,
     borderRadius: SIZES.radiusPill,
-    borderWidth: 1.5,
   },
   amountBadgeBaaki: {
     backgroundColor: COLORS.dangerSoft,
-    borderColor: COLORS.dangerBorder,
   },
   amountBadgePaid: {
     backgroundColor: COLORS.successSoft,
-    borderColor: COLORS.successBorder,
   },
   amountBadgeText: {
-    fontSize: TYPE.label,
+    fontSize: 14,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
@@ -376,153 +452,225 @@ const styles = StyleSheet.create({
   amountBadgeTextPaid: {
     color: COLORS.successDark,
   },
+  doneChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.successSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: SIZES.radiusPill,
+  },
+  doneChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.successDark,
+  },
+  voiceBubble: {
+    backgroundColor: COLORS.whatsappBubble,
+    borderWidth: 1,
+    borderColor: COLORS.whatsappBubbleBorder,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  playCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  playCircleDone: {
+    backgroundColor: COLORS.success,
+  },
+  waveRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 3,
+    height: 22,
+  },
+  waveBar: {
+    flex: 1,
+    maxWidth: 4,
+    borderRadius: 2,
+    backgroundColor: '#0A7E66',
+    opacity: 0.65,
+  },
+  waveBarDone: {
+    backgroundColor: COLORS.success,
+    opacity: 0.45,
+  },
+  voiceDuration: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.successDark,
+    fontVariant: ['tabular-nums'],
+  },
   queueQuote: {
-    fontSize: TYPE.body,
-    lineHeight: 26,
-    color: COLORS.ink,
+    fontSize: 16,
+    lineHeight: 22,
+    color: COLORS.inkSecondary,
     fontWeight: '500',
   },
-  queueMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  queueMetaText: {
-    fontSize: TYPE.badge,
-    color: COLORS.inkSecondary,
-    fontWeight: '600',
-  },
-  queueActionHint: {
-    fontSize: TYPE.badge,
-    color: COLORS.primary,
-    fontWeight: '800',
-  },
   bannerBox: {
-    backgroundColor: COLORS.warningSoft,
-    borderWidth: 2,
-    borderColor: COLORS.warningBorder,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.primarySoft,
     borderRadius: SIZES.radius,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    ...SHADOWS.card,
   },
-  bannerText: {
-    flex: 1,
-    fontSize: TYPE.label,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  bannerUndoBtn: {
-    minHeight: SIZES.minTarget,
-    paddingHorizontal: 16,
-    borderRadius: SIZES.radius,
-    backgroundColor: COLORS.ink,
+  bannerIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.primarySoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  bannerText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.ink,
+    lineHeight: 21,
+  },
+  bannerUndoBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: SIZES.radiusPill,
+    backgroundColor: COLORS.ink,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   bannerUndoText: {
-    fontSize: TYPE.label,
-    fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   quickActionRow: {
-    gap: 10,
+    gap: 8,
   },
   quickOpenBtn: {
     minHeight: SIZES.minTarget,
     backgroundColor: COLORS.ink,
     borderRadius: SIZES.radius,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     gap: 8,
+    ...SHADOWS.card,
   },
   quickOpenText: {
-    fontSize: TYPE.body,
-    fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   quickDraftBtn: {
     minHeight: SIZES.minTarget,
     backgroundColor: COLORS.warningSoft,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: COLORS.warningBorder,
     borderRadius: SIZES.radius,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
   quickDraftText: {
-    fontSize: TYPE.body,
-    fontWeight: '800',
-    color: COLORS.ink,
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '700',
+    color: COLORS.warning,
   },
   dock: {
     backgroundColor: COLORS.surface,
-    borderTopWidth: 2,
-    borderTopColor: COLORS.borderStrong,
+    borderTopLeftRadius: SIZES.radiusLg,
+    borderTopRightRadius: SIZES.radiusLg,
     paddingHorizontal: SIZES.padMd,
     paddingTop: 12,
     paddingBottom: 14,
     gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.hairline,
+    ...SHADOWS.floating,
   },
   pttButton: {
     minHeight: SIZES.pttHeight,
     backgroundColor: COLORS.primary,
-    borderRadius: SIZES.radius,
-    borderWidth: 2,
-    borderColor: COLORS.primaryPressed,
+    borderRadius: SIZES.radiusPill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
+    ...SHADOWS.cta,
   },
   pttButtonRecording: {
     backgroundColor: COLORS.danger,
-    borderColor: COLORS.dangerDark,
   },
   pttPressed: {
-    opacity: 0.88,
+    opacity: 0.9,
+    transform: [{ scale: 0.985 }],
+  },
+  pttIconBubble: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   pttText: {
-    fontSize: TYPE.bodyLarge,
-    fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
-  typeRow: {
+  composerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: COLORS.bg,
+    borderRadius: SIZES.radiusPill,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    paddingLeft: 16,
+    paddingRight: 5,
+    paddingVertical: 4,
+    minHeight: SIZES.minTarget,
     gap: 8,
   },
   typeInput: {
     flex: 1,
-    minHeight: SIZES.minTarget,
-    backgroundColor: COLORS.bg,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    borderRadius: SIZES.radius,
-    paddingHorizontal: 12,
-    fontSize: TYPE.body,
+    fontSize: 18,
     color: COLORS.ink,
+    paddingVertical: 8,
   },
   sendBtn: {
-    minWidth: SIZES.minTarget,
-    minHeight: SIZES.minTarget,
-    backgroundColor: COLORS.ink,
-    borderRadius: SIZES.radius,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   sendBtnDisabled: {
-    backgroundColor: '#7B828E',
+    backgroundColor: '#94A3B8',
   },
   clipsRow: {
     flexDirection: 'row',
@@ -530,19 +678,23 @@ const styles = StyleSheet.create({
   },
   clipBtn: {
     flex: 1,
-    minHeight: SIZES.minTarget,
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1.5,
-    borderColor: COLORS.borderStrong,
-    borderRadius: SIZES.radius,
+    minHeight: 50,
+    backgroundColor: COLORS.bg,
+    borderRadius: SIZES.radiusSm,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 6,
     paddingVertical: 6,
   },
+  clipBtnPressed: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+  },
   clipBtnText: {
-    fontSize: TYPE.badge,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     color: COLORS.ink,
     textAlign: 'center',
   },

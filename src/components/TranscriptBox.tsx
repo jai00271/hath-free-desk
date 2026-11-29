@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { TranscriptSegment } from '../core/types';
-import { COLORS, SIZES, TYPE } from './theme';
+import { Icon } from './Icons';
+import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
 
 interface TranscriptBoxProps {
   segments: TranscriptSegment[];
@@ -44,27 +44,30 @@ export function TranscriptBox({
     <View style={[styles.container, compact && styles.containerCompact]}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
-          <MaterialCommunityIcons
-            name={isRecording ? 'waveform' : 'text-box-outline'}
-            size={20}
-            color={isRecording ? COLORS.danger : COLORS.ink}
+          <View
+            style={[
+              styles.liveDot,
+              isRecording ? styles.liveDotActive : styles.liveDotIdle,
+            ]}
           />
           <Text style={styles.title}>
-            {isRecording ? 'Listening now...' : 'Live Transcript'}
+            {isRecording ? 'Listening...' : 'Live Transcript'}
           </Text>
         </View>
         {sourceLabel ? (
-          <Text style={styles.sourceLabel} numberOfLines={1}>
-            {sourceLabel}
-          </Text>
+          <View style={styles.sourceChip}>
+            <Text style={styles.sourceLabel} numberOfLines={1}>
+              {sourceLabel}
+            </Text>
+          </View>
         ) : null}
       </View>
 
       {!hasContent ? (
         <Text style={styles.emptyText}>
           {isRecording
-            ? 'Speak naturally in Hinglish. Tap Stop or wait for the 10s limit.'
-            : 'Tap a WhatsApp note above, press Talk below, or type Hinglish.'}
+            ? 'Speak naturally in Hinglish. Side-talk is filtered automatically.'
+            : 'Tap any WhatsApp voice note above, press Talk, or type Hinglish below.'}
         </Text>
       ) : (
         <View style={styles.flowContainer}>
@@ -77,7 +80,9 @@ export function TranscriptBox({
             if (seg.kind === 'banter') {
               return (
                 <View key={`b-${idx}`} style={styles.banterWrap}>
-                  <Text style={styles.banterTag}>[Filtered: Side-talk]</Text>
+                  <View style={styles.banterTagPill}>
+                    <Text style={styles.banterTag}>[Filtered: Side-talk]</Text>
+                  </View>
                   <Text style={styles.banterText}>{shown.trim()}</Text>
                 </View>
               );
@@ -88,13 +93,9 @@ export function TranscriptBox({
                 <View key={`m-${idx}`} style={styles.memoryWrap}>
                   <Text style={styles.memoryText}>{shown.trim()}</Text>
                   <View style={styles.memoryBadge}>
-                    <MaterialCommunityIcons
-                      name="brain"
-                      size={15}
-                      color={COLORS.successDark}
-                    />
+                    <Icon name="sparkle" size={13} color={COLORS.successDark} strokeWidth={2.2} />
                     <Text style={styles.memoryBadgeText}>
-                      Memory{seg.resolvedLabel ? `: ${seg.resolvedLabel}` : ''}
+                      Memory{seg.resolvedLabel ? ` · ${seg.resolvedLabel}` : ''}
                     </Text>
                   </View>
                 </View>
@@ -116,11 +117,12 @@ export function TranscriptBox({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
     borderRadius: SIZES.radius,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: SIZES.padMd,
     gap: 10,
+    ...SHADOWS.card,
   },
   containerCompact: {
     padding: 12,
@@ -137,21 +139,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  title: {
-    fontSize: TYPE.label,
-    fontWeight: '800',
-    color: COLORS.ink,
+  liveDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
   },
-  sourceLabel: {
-    fontSize: TYPE.badge,
+  liveDotIdle: {
+    backgroundColor: COLORS.primary,
+  },
+  liveDotActive: {
+    backgroundColor: COLORS.danger,
+  },
+  title: {
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.inkSecondary,
-    maxWidth: 190,
+  },
+  sourceChip: {
+    backgroundColor: COLORS.bg,
+    borderRadius: SIZES.radiusPill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    maxWidth: 195,
+  },
+  sourceLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.inkSecondary,
   },
   emptyText: {
-    fontSize: TYPE.body,
-    lineHeight: 28,
-    color: COLORS.inkSecondary,
+    fontSize: 18,
+    lineHeight: 26,
+    color: COLORS.inkMuted,
     fontWeight: '500',
   },
   flowContainer: {
@@ -164,38 +183,44 @@ const styles = StyleSheet.create({
     fontSize: TYPE.body,
     lineHeight: 28,
     color: COLORS.ink,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   banterWrap: {
     backgroundColor: COLORS.dangerSoft,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: COLORS.dangerBorder,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
   },
+  banterTagPill: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: SIZES.radiusPill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
   banterTag: {
-    fontSize: TYPE.badge,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: COLORS.danger,
   },
   banterText: {
-    fontSize: TYPE.label,
+    fontSize: 16,
     color: COLORS.dangerDark,
     textDecorationLine: 'line-through',
-    fontWeight: '600',
+    fontWeight: '500',
   },
   memoryWrap: {
     backgroundColor: COLORS.successSoft,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: COLORS.successBorder,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -203,23 +228,21 @@ const styles = StyleSheet.create({
   },
   memoryText: {
     fontSize: TYPE.body,
-    fontWeight: '800',
+    fontWeight: '700',
     color: COLORS.successDark,
   },
   memoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.surface,
+    backgroundColor: '#FFFFFF',
     borderRadius: SIZES.radiusPill,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: COLORS.successBorder,
   },
   memoryBadgeText: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: COLORS.successDark,
   },
 });

@@ -6,9 +6,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { formatRs } from '../core/billing';
-import { COLORS, SIZES, TYPE } from './theme';
+import { Icon } from './Icons';
+import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
 
 interface HeaderProps {
   storeName: string;
@@ -44,235 +44,220 @@ export function Header({
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.topRow}>
-        <Text style={styles.storeName} numberOfLines={2}>
-          {storeName}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Reset Demo"
-          onPress={onResetDemo}
-          style={({ pressed }) => [
-            styles.resetBtn,
-            pressed && styles.btnPressed,
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="refresh"
-            size={20}
-            color={COLORS.ink}
-          />
-          <Text style={styles.resetText}>Reset Demo</Text>
-        </Pressable>
+    <View style={styles.wrapper}>
+      {/* Rich WhatsApp / GPay style emerald brand bar */}
+      <View style={styles.brandBar}>
+        <View style={styles.brandTitleWrap}>
+          <Text style={styles.storeName} numberOfLines={1}>
+            {storeName}
+          </Text>
+          <View style={styles.subActionRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                isRecording ? 'Stop microphone recording' : 'Microphone is off'
+              }
+              onPress={onMicPillPress}
+              style={({ pressed }) => [
+                styles.privacyPill,
+                isRecording ? styles.privacyPillLive : styles.privacyPillOff,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                style={[
+                  styles.statusDot,
+                  isRecording ? styles.statusDotLive : styles.statusDotOff,
+                ]}
+              />
+              <Icon
+                name={isRecording ? 'mic' : 'mic-off'}
+                size={15}
+                color="#FFFFFF"
+                strokeWidth={2.2}
+              />
+              <Text style={styles.privacyText} numberOfLines={1}>
+                {isRecording
+                  ? `Mic Live (${recordingSeconds}s/10s)`
+                  : 'Mic Off - Tap to Talk'}
+              </Text>
+            </Pressable>
+
+            <View style={styles.iconActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit UPI ID"
+                onPress={() => {
+                  setUpiDraft(upiId);
+                  setEditingUpi((prev) => !prev);
+                }}
+                style={({ pressed }) => [
+                  styles.glassBtn,
+                  editingUpi && styles.glassBtnActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon name="qr" size={18} color="#FFFFFF" />
+                <Text style={styles.glassBtnText}>UPI</Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Reset Demo"
+                onPress={onResetDemo}
+                style={({ pressed }) => [
+                  styles.glassBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon name="refresh" size={18} color="#FFFFFF" />
+                <Text style={styles.glassBtnText}>Reset</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
       </View>
 
-      <View style={styles.tallyRow}>
-        <Text style={styles.tallyText}>
-          Today:{' '}
-          <Text style={styles.paidText}>{formatRs(todayPaidPaise)} Paid</Text>
-          {' | '}
-          <Text style={styles.baakiText}>
-            {formatRs(todayBaakiPaise)} Baaki
-          </Text>
-        </Text>
-      </View>
-
-      <View style={styles.statusRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            isRecording ? 'Stop microphone recording' : 'Microphone is off'
-          }
-          onPress={onMicPillPress}
-          style={[
-            styles.privacyPill,
-            isRecording ? styles.privacyPillLive : styles.privacyPillOff,
-          ]}
-        >
-          <MaterialCommunityIcons
-            name={isRecording ? 'microphone' : 'microphone-off'}
-            size={20}
-            color={isRecording ? COLORS.primaryTextOnDark : COLORS.successDark}
-          />
-          <Text
-            style={[
-              styles.privacyText,
-              isRecording ? styles.privacyTextLive : styles.privacyTextOff,
-            ]}
-            numberOfLines={1}
-          >
-            {isRecording
-              ? `Mic Live (${recordingSeconds}s/10s)`
-              : 'Mic Off - Tap to Talk'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Edit UPI ID"
-          onPress={() => {
-            setUpiDraft(upiId);
-            setEditingUpi((prev) => !prev);
-          }}
-          style={({ pressed }) => [
-            styles.upiBtn,
-            pressed && styles.btnPressed,
-          ]}
-        >
-          <MaterialCommunityIcons
-            name="qrcode-edit"
-            size={20}
-            color={COLORS.ink}
-          />
-          <Text style={styles.upiBtnText} numberOfLines={1}>
-            {upiId}
-          </Text>
-        </Pressable>
-      </View>
-
+      {/* Inline UPI editor dropdown */}
       {editingUpi ? (
-        <View style={styles.upiEditorRow}>
-          <TextInput
-            value={upiDraft}
-            onChangeText={setUpiDraft}
-            placeholder="yourshop@upi"
-            placeholderTextColor={COLORS.inkSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={styles.upiInput}
-            returnKeyType="done"
-            onSubmitEditing={handleSaveUpi}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Save UPI ID"
-            onPress={handleSaveUpi}
-            style={styles.upiSaveBtn}
-          >
-            <Text style={styles.upiSaveText}>Save UPI</Text>
-          </Pressable>
+        <View style={styles.upiEditorCard}>
+          <Text style={styles.upiEditorLabel}>Shop UPI ID (used in offline QR)</Text>
+          <View style={styles.upiEditorRow}>
+            <TextInput
+              value={upiDraft}
+              onChangeText={setUpiDraft}
+              placeholder="yourshop@upi"
+              placeholderTextColor={COLORS.inkMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.upiInput}
+              returnKeyType="done"
+              onSubmitEditing={handleSaveUpi}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Save UPI ID"
+              onPress={handleSaveUpi}
+              style={({ pressed }) => [
+                styles.upiSaveBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.upiSaveText}>Save</Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
+
+      {/* Clean floating Today summary strip */}
+      <View style={styles.tallyStrip}>
+        <Text style={styles.tallyText} numberOfLines={1} adjustsFontSizeToFit>
+          Today:{' '}
+          <Text style={styles.paidText}>{formatRs(todayPaidPaise)} Paid</Text>
+          <Text style={styles.divider}>  |  </Text>
+          <Text style={styles.baakiText}>{formatRs(todayBaakiPaise)} Baaki</Text>
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 2,
-    borderBottomColor: COLORS.borderStrong,
-    paddingHorizontal: SIZES.padMd,
-    paddingTop: SIZES.padSm,
-    paddingBottom: SIZES.padMd,
-    gap: 10,
+  wrapper: {
+    backgroundColor: COLORS.brandBar,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  brandBar: {
+    paddingHorizontal: SIZES.padMd,
+    paddingTop: 12,
+    paddingBottom: 12,
+  },
+  brandTitleWrap: {
     gap: 10,
   },
   storeName: {
-    flex: 1,
     fontSize: TYPE.storeTitle,
-    fontWeight: '800',
-    color: COLORS.ink,
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
-  resetBtn: {
-    minHeight: SIZES.minTarget,
-    paddingHorizontal: 14,
-    borderRadius: SIZES.radius,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
-    backgroundColor: COLORS.surfaceMuted,
+  subActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  privacyPill: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: SIZES.radiusPill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+    borderWidth: 1,
+  },
+  privacyPillOff: {
+    backgroundColor: COLORS.brandGlass,
+    borderColor: COLORS.brandGlassBorder,
+  },
+  privacyPillLive: {
+    backgroundColor: COLORS.danger,
+    borderColor: '#FCA5A5',
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusDotOff: {
+    backgroundColor: '#34D399',
+  },
+  statusDotLive: {
+    backgroundColor: '#FFFFFF',
+  },
+  privacyText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    flexShrink: 1,
+  },
+  iconActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  resetText: {
-    fontSize: TYPE.label,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  btnPressed: {
-    opacity: 0.78,
-  },
-  tallyRow: {
-    backgroundColor: COLORS.bg,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    borderRadius: SIZES.radius,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  tallyText: {
-    fontSize: TYPE.body,
-    fontWeight: '700',
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  paidText: {
-    color: COLORS.successDark,
-    fontWeight: '800',
-  },
-  baakiText: {
-    color: COLORS.danger,
-    fontWeight: '800',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  privacyPill: {
-    minHeight: SIZES.minTarget,
-    paddingHorizontal: 10,
+  glassBtn: {
+    minHeight: 44,
+    paddingHorizontal: 11,
     borderRadius: SIZES.radiusPill,
-    borderWidth: 2,
+    backgroundColor: COLORS.brandGlass,
+    borderWidth: 1,
+    borderColor: COLORS.brandGlassBorder,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    flex: 1,
   },
-  privacyPillOff: {
-    backgroundColor: COLORS.successSoft,
-    borderColor: COLORS.successBorder,
+  glassBtnActive: {
+    backgroundColor: 'rgba(255,255,255,0.28)',
   },
-  privacyPillLive: {
-    backgroundColor: COLORS.danger,
-    borderColor: COLORS.dangerDark,
-  },
-  privacyText: {
-    fontSize: 15,
-    fontWeight: '800',
-    flexShrink: 1,
-  },
-  privacyTextOff: {
-    color: COLORS.successDark,
-  },
-  privacyTextLive: {
-    color: COLORS.primaryTextOnDark,
-  },
-  upiBtn: {
-    minHeight: SIZES.minTarget,
-    paddingHorizontal: 10,
-    borderRadius: SIZES.radius,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: 132,
-  },
-  upiBtnText: {
+  glassBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.ink,
-    flexShrink: 1,
+    color: '#FFFFFF',
+  },
+  upiEditorCard: {
+    backgroundColor: COLORS.surface,
+    marginHorizontal: SIZES.padMd,
+    marginBottom: 10,
+    borderRadius: SIZES.radius,
+    padding: 12,
+    gap: 8,
+    ...SHADOWS.card,
+  },
+  upiEditorLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.inkSecondary,
   },
   upiEditorRow: {
     flexDirection: 'row',
@@ -281,26 +266,57 @@ const styles = StyleSheet.create({
   },
   upiInput: {
     flex: 1,
-    minHeight: SIZES.minTarget,
-    borderWidth: 2,
-    borderColor: COLORS.borderStrong,
-    borderRadius: SIZES.radius,
+    minHeight: 48,
+    backgroundColor: COLORS.bg,
+    borderRadius: SIZES.radiusSm,
+    borderWidth: 1,
+    borderColor: COLORS.hairlineStrong,
     paddingHorizontal: 12,
-    fontSize: TYPE.body,
+    fontSize: 18,
     color: COLORS.ink,
-    backgroundColor: COLORS.surface,
   },
   upiSaveBtn: {
-    minHeight: SIZES.minTarget,
-    paddingHorizontal: 16,
-    borderRadius: SIZES.radius,
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: SIZES.radiusSm,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   upiSaveText: {
-    fontSize: TYPE.label,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  tallyStrip: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    paddingHorizontal: SIZES.padMd,
+    paddingTop: 12,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.hairline,
+  },
+  tallyText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  paidText: {
+    color: COLORS.successDark,
     fontWeight: '800',
-    color: COLORS.primaryTextOnDark,
+  },
+  divider: {
+    color: COLORS.hairlineStrong,
+  },
+  baakiText: {
+    color: COLORS.danger,
+    fontWeight: '800',
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

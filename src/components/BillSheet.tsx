@@ -18,7 +18,6 @@ import {
   buildWhatsAppBillMessage,
   buildWhatsAppUrl,
   formatQty,
-  formatRs,
   formatRupeesDecimal,
 } from '../core/billing';
 import type { ActiveBill } from '../core/types';
@@ -188,7 +187,7 @@ export function BillSheet({
                     isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
                   ]}
                 >
-                  {formatRs(bill.totalPaise)}
+                  ₹{formatRupeesDecimal(bill.totalPaise)}
                 </Text>
                 <Text
                   style={[
@@ -196,7 +195,7 @@ export function BillSheet({
                     isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
                   ]}
                 >
-                  {isPaidFull ? 'Paid' : `${formatRs(bill.baakiPaise)} Baaki`}
+                  {isPaidFull ? 'Paid' : `₹${formatRupeesDecimal(bill.baakiPaise)} Baaki`}
                 </Text>
               </View>
 
@@ -316,7 +315,7 @@ export function BillSheet({
                             {line.name}
                           </Text>
                           <Text style={styles.itemSub}>
-                            {formatQty(line.quantity, line.unit)} × {formatRs(line.unitPricePaise)}
+                            {formatQty(line.quantity, line.unit)} × ₹{formatRupeesDecimal(line.unitPricePaise)}
                           </Text>
                           {line.matchedViaMemory ? (
                             <View style={styles.memoryChip}>
@@ -334,7 +333,7 @@ export function BillSheet({
                             line.outOfStock && styles.strikethrough,
                           ]}
                         >
-                          {formatRs(line.lineTotalPaise)}
+                          ₹{formatRupeesDecimal(line.lineTotalPaise)}
                         </Text>
                       </View>
 
@@ -405,7 +404,7 @@ export function BillSheet({
             <View style={styles.totalsCard}>
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Payment Split</Text>
-                <Text style={styles.totalValue}>{formatRs(bill.totalPaise)}</Text>
+                <Text style={styles.totalValue}>₹{formatRupeesDecimal(bill.totalPaise)}</Text>
               </View>
 
               <View style={styles.segmentedTrack}>
@@ -451,45 +450,87 @@ export function BillSheet({
               </View>
 
               <View style={styles.paidInputRow}>
-                <Text style={styles.paidInputLabel}>Paid now (Rs)</Text>
-                <TextInput
-                  value={paidInput}
-                  onChangeText={handleCustomPaidChange}
-                  editable={!bill.confirmed}
-                  keyboardType="decimal-pad"
-                  style={styles.paidInput}
-                />
+                <Text style={styles.paidInputLabel}>Paid now</Text>
+                <View style={styles.rupeeInputBox}>
+                  <Text style={styles.rupeePrefix}>₹</Text>
+                  <TextInput
+                    value={paidInput}
+                    onChangeText={handleCustomPaidChange}
+                    editable={!bill.confirmed}
+                    keyboardType="decimal-pad"
+                    style={styles.paidInput}
+                  />
+                </View>
               </View>
+
+              {!bill.confirmed && bill.totalPaise > 0 ? (
+                <View style={styles.quickPayRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      onSetPaymentMode('custom', Math.round(bill.totalPaise / 2))
+                    }
+                    style={styles.quickPayChip}
+                  >
+                    <Text style={styles.quickPayText}>Half (50%)</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      onSetPaymentMode('custom', bill.paidPaise + 10000)
+                    }
+                    style={styles.quickPayChip}
+                  >
+                    <Text style={styles.quickPayText}>+₹100</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      onSetPaymentMode('custom', bill.paidPaise + 20000)
+                    }
+                    style={styles.quickPayChip}
+                  >
+                    <Text style={styles.quickPayText}>+₹200</Text>
+                  </Pressable>
+                </View>
+              ) : null}
 
               <View style={styles.splitSummaryRow}>
                 <View style={styles.summaryPillPaid}>
                   <Text style={styles.paidSummary}>
-                    Paid {formatRs(bill.paidPaise)}
+                    Paid ₹{formatRupeesDecimal(bill.paidPaise)}
                   </Text>
                 </View>
                 <View style={styles.summaryPillBaaki}>
                   <Text style={styles.baakiSummary}>
-                    Baaki {formatRs(bill.baakiPaise)}
+                    Baaki ₹{formatRupeesDecimal(bill.baakiPaise)}
                   </Text>
                 </View>
               </View>
             </View>
 
-            {/* Offline UPI QR (PhonePe / GPay style, hidden when baaki is 0) */}
+            {/* Offline UPI QR (PhonePe / GPay style counter standee, hidden when baaki is 0) */}
             {bill.baakiPaise > 0 ? (
               <View style={styles.qrCard}>
                 <View style={styles.qrHeader}>
-                  <Text style={styles.qrTitle}>Scan to Pay via UPI</Text>
+                  <Text style={styles.qrTitle}>Scan & Pay via UPI</Text>
                   <View style={styles.qrAmountBadge}>
                     <Text style={styles.qrAmountText}>
-                      {formatRs(bill.baakiPaise)}
+                      ₹{formatRupeesDecimal(bill.baakiPaise)}
                     </Text>
                   </View>
+                </View>
+                <View style={styles.upiAppsRow}>
+                  {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
+                    <View key={app} style={styles.upiAppPill}>
+                      <Text style={styles.upiAppText}>{app}</Text>
+                    </View>
+                  ))}
                 </View>
                 <View style={styles.qrInner}>
                   <QRCode
                     value={upiUri}
-                    size={164}
+                    size={168}
                     color={COLORS.ink}
                     backgroundColor="#FFFFFF"
                   />
@@ -589,10 +630,10 @@ export function BillSheet({
                 <Text style={styles.confirmBtnText}>
                   {bill.confirmed
                     ? 'Confirmed · Send Again on WhatsApp'
-                    : `Confirm & Send · ${formatRs(bill.totalPaise)}`}
+                    : `Confirm & Send · ₹${formatRupeesDecimal(bill.totalPaise)}`}
                 </Text>
                 <Text style={styles.confirmSubText}>
-                  Deterministic bill · Rs 0 Meta API fee
+                  Deterministic bill · ₹0 Meta API fee
                 </Text>
               </View>
             </Pressable>
@@ -971,25 +1012,76 @@ const styles = StyleSheet.create({
   paidInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 12,
   },
   paidInputLabel: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.inkSecondary,
+    flexShrink: 0,
   },
-  paidInput: {
+  rupeeInputBox: {
     flex: 1,
     minHeight: 46,
     borderWidth: 1,
     borderColor: COLORS.hairlineStrong,
     borderRadius: SIZES.radiusSm,
     paddingHorizontal: 12,
+    backgroundColor: COLORS.bg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rupeePrefix: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.inkSecondary,
+  },
+  paidInput: {
+    flex: 1,
     fontSize: 19,
     fontWeight: '700',
     color: COLORS.ink,
-    backgroundColor: COLORS.bg,
     fontVariant: ['tabular-nums'],
+    paddingVertical: 6,
+  },
+  quickPayRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickPayChip: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: SIZES.radiusPill,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.hairlineStrong,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  quickPayText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  upiAppsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
+  upiAppPill: {
+    backgroundColor: COLORS.bg,
+    borderRadius: SIZES.radiusPill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  upiAppText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.inkSecondary,
   },
   splitSummaryRow: {
     flexDirection: 'row',

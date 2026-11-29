@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -18,8 +17,7 @@ import {
   SafeAreaProvider,
   SafeAreaView,
 } from 'react-native-safe-area-context';
-import { Header } from './src/components/Header';
-import { Icon } from './src/components/Icons';
+import { Header, type ActiveTab } from './src/components/Header';
 import { LiveWorkbenchTab } from './src/components/LiveWorkbenchTab';
 import { InventoryTab } from './src/components/InventoryTab';
 import { BillSheet } from './src/components/BillSheet';
@@ -55,8 +53,6 @@ import {
   stopAllSpeech,
   triggerHaptic,
 } from './src/voice/speechFeedback';
-
-type ActiveTab = 'workbench' | 'inventory';
 
 interface UndoSnapshot {
   store: StoreState;
@@ -713,6 +709,13 @@ function HathFreeDeskApp() {
           isRecording={isRecording}
           recordingSeconds={recordingSeconds}
           upiId={store.upiId}
+          activeTab={activeTab}
+          draftSkuCount={store.draftSkus.length}
+          onSelectTab={(tab) => {
+            clearTimersAndSpeech();
+            triggerHaptic('tap');
+            setActiveTab(tab);
+          }}
           onUpdateUpiId={(nextUpi) => persistStore({ ...store, upiId: nextUpi })}
           onResetDemo={() => void handleResetDemo()}
           onMicPillPress={handleMicPillPress}
@@ -729,78 +732,6 @@ function HathFreeDeskApp() {
             </Text>
           </View>
         ) : null}
-
-        {/* Modern Segmented 2-Tab Switcher */}
-        <View style={styles.tabBarWrap}>
-          <View style={styles.tabTrack}>
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === 'workbench' }}
-              onPress={() => {
-                clearTimersAndSpeech();
-                triggerHaptic('tap');
-                setActiveTab('workbench');
-              }}
-              style={[
-                styles.tabBtn,
-                activeTab === 'workbench' && styles.tabBtnActive,
-              ]}
-            >
-              <Icon
-                name="mic"
-                size={18}
-                color={
-                  activeTab === 'workbench'
-                    ? COLORS.primary
-                    : COLORS.inkSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'workbench' && styles.tabTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                Live Workbench
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === 'inventory' }}
-              onPress={() => {
-                clearTimersAndSpeech();
-                triggerHaptic('tap');
-                setActiveTab('inventory');
-              }}
-              style={[
-                styles.tabBtn,
-                activeTab === 'inventory' && styles.tabBtnActive,
-              ]}
-            >
-              <Icon
-                name="package"
-                size={18}
-                color={
-                  activeTab === 'inventory'
-                    ? COLORS.primary
-                    : COLORS.inkSecondary
-                }
-              />
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'inventory' && styles.tabTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                Stock & Memory
-                {store.draftSkus.length > 0 ? ` (${store.draftSkus.length})` : ''}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
 
         {activeTab === 'workbench' ? (
           <LiveWorkbenchTab
@@ -919,43 +850,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.inkSecondary,
-  },
-  tabBarWrap: {
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: SIZES.padMd,
-    paddingTop: 8,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.hairline,
-  },
-  tabTrack: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.surfaceTrack,
-    borderRadius: SIZES.radiusPill,
-    padding: 4,
-    gap: 4,
-  },
-  tabBtn: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: SIZES.radiusPill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 6,
-  },
-  tabBtnActive: {
-    backgroundColor: COLORS.surface,
-    ...SHADOWS.card,
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-    flexShrink: 1,
-  },
-  tabTextActive: {
-    color: COLORS.ink,
   },
 });

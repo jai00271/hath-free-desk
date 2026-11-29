@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { DEMO_CLIPS } from '../core/seed';
 import type { ActiveBill, DemoClip, QueueCard, TranscriptSegment } from '../core/types';
-import { formatRs } from '../core/billing';
+import { formatRupeesDecimal } from '../core/billing';
 import { Icon } from './Icons';
 import { TranscriptBox } from './TranscriptBox';
 import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
@@ -143,7 +143,7 @@ export function LiveWorkbenchTab({
               >
                 <Icon name="receipt" size={20} color="#FFFFFF" />
                 <Text style={styles.quickOpenText}>
-                  View Bill · {activeBill.customerName} ({formatRs(activeBill.totalPaise)})
+                  View Bill · {activeBill.customerName} (₹{formatRupeesDecimal(activeBill.totalPaise)})
                 </Text>
                 <Icon name="chevron-right" size={20} color="#FFFFFF" />
               </Pressable>
@@ -224,7 +224,7 @@ export function LiveWorkbenchTab({
                               : styles.amountBadgeTextBaaki,
                           ]}
                         >
-                          {card.summaryAmountLabel}
+                          {card.summaryAmountLabel.replace(/^Rs\s+/i, '₹')}
                         </Text>
                       </View>
                       {card.processed ? (
@@ -338,9 +338,9 @@ export function LiveWorkbenchTab({
           </Pressable>
         </View>
 
-        {/* Quick demo clips */}
+        {/* Quick demo clips with clear scenario icons */}
         <View style={styles.clipsRow}>
-          {DEMO_CLIPS.map((clip) => (
+          {DEMO_CLIPS.map((clip, i) => (
             <Pressable
               key={clip.id}
               accessibilityRole="button"
@@ -351,6 +351,11 @@ export function LiveWorkbenchTab({
                 pressed && styles.clipBtnPressed,
               ]}
             >
+              <Icon
+                name={i === 0 ? 'volume' : i === 1 ? 'undo' : 'camera'}
+                size={15}
+                color={COLORS.primary}
+              />
               <Text style={styles.clipBtnText} numberOfLines={2}>
                 {clip.shortLabel}
               </Text>
@@ -717,24 +722,27 @@ const styles = StyleSheet.create({
   },
   clipBtn: {
     flex: 1,
-    minHeight: 50,
+    minHeight: 46,
     backgroundColor: COLORS.bg,
-    borderRadius: SIZES.radiusSm,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.hairline,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 6,
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
   clipBtnPressed: {
     backgroundColor: COLORS.primarySoft,
     borderColor: COLORS.primary,
   },
   clipBtnText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.ink,
     textAlign: 'center',
+    flexShrink: 1,
   },
 });

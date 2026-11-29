@@ -23,6 +23,7 @@ Use this board to coordinate parallel work across **Antigravity**, **Claude Code
 | :--- | :--- | :--- | :--- |
 | 2026-11-29 | Initialized multi-agent repo structure (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`) | Jai (Antigravity) | `AGENTS.md` |
 | 2026-11-29 | Added Ponytail (`DietrichGebert/ponytail`) skills & rules across Antigravity (`.agents/`), Cursor (`.cursor/rules/`), and Claude (`CLAUDE.md`) | Jai (Antigravity) | `.agents/skills/ponytail/SKILL.md` |
+| 2026-11-29 | Installed Impeccable (`pbakaus/impeccable`) UI/design skill, subagents & hooks for Antigravity (`.agent/`), Claude Code (`.claude/`), and Cursor (`.cursor/`) | Jai (Antigravity) | `.agent/skills/impeccable/SKILL.md` |
 
 ---
 

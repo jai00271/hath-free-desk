@@ -1,0 +1,318 @@
+import type { ActiveBill, BillLineItem, CatalogItem, DraftSku, DraftSkuProposal, PaymentStatus, StoreState } from './types';
+
+export function formatRupeesDecimal(paise: number): string {
+  const safe = Number.isFinite(paise) ? Math.round(paise) : 0;
+  return (safe / 100).toFixed(2);
+}
+
+export function formatRs(paise: number): string {
+  return `Rs ${formatRupeesDecimal(paise)}`;
+}
+
+export function formatQty(quantity: number, unit: 'pc' | 'kg'): string {
+  const clean = Number.isInteger(quantity)
+    ? String(quantity)
+    : Number(quantity.toFixed(2)).toString();
+  return unit === 'kg' ? `${clean} kg` : clean;
+}
+
+export function computeLineTotalPaise(quantity: number, unitPricePaise: number): number {
+  const safeQty = Math.max(0, quantity);
+  return Math.round(safeQty * Math.round(unitPricePaise));
+}
+
+export function clampPayment(
+  totalPaise: number,
+  paidPaise: number,
+): { totalPaise: number; paidPaise: number; baakiPaise: number; paymentStatus: PaymentStatus } {
+  const safeTotal = Math.max(0, Math.round(totalPaise));
+  const clampedPaid = Math.min(safeTotal, Math.max(0, Math.round(paidPaise)));
+  const baakiPaise = safeTotal - clampedPaid;
+
+  let paymentStatus: PaymentStatus = 'baaki';
+  if (safeTotal > 0 && baakiPaise === 0) {
+    paymentStatus = 'paid';
+  } else if (clampedPaid > 0 && baakiPaise > 0) {
+    paymentStatus = 'partial';
+  }
+
+  return {
+    totalPaise: safeTotal,
+    paidPaise: clampedPaid,
+    baakiPaise,
+    paymentStatus,
+  };
+}
+
+export function recalculateBill(
+  bill: ActiveBill,
+  overridePaidPaise?: number,
+): ActiveBill {
+  const items: BillLineItem[] = bill.items.map((line) => ({
+    ...line,
+    lineTotalPaise: computeLineTotalPaise(line.quantity, line.unitPricePaise),
+  }));
+
+  const totalPaise = items.reduce(
+    (sum, line) => (line.outOfStock ? sum : sum + line.lineTotalPaise),
+    0,
+  );
+
+  // If the bill was fully paid before an edit/toggle and no explicit paid amount was passed,
+  // keep paid synced to the new total; otherwise clamp existing paid between 0 and total.
+  const targetPaid =
+    overridePaidPaise !== undefined
+      ? overridePaidPaise
+      : bill.paymentStatus === 'paid' && bill.baakiPaise === 0
+        ? totalPaise
+        : bill.paidPaise;
+
+  const settled = clampPayment(totalPaise, targetPaid);
+
+  return {
+    ...bill,
+    items,
+    totalPaise: settled.totalPaise,
+    paidPaise: settled.paidPaise,
+    baakiPaise: settled.baakiPaise,
+    paymentStatus: settled.paymentStatus,
+  };
+}
+
+export function toggleBillLineOutOfStock(bill: ActiveBill, lineId: string): ActiveBill {
+  if (bill.confirmed) return bill;
+  const updated: ActiveBill = {
+    ...bill,
+    items: bill.items.map((line) =>
+      line.id === lineId ? { ...line, outOfStock: !line.outOfStock } : line,
+    ),
+  };
+  return recalculateBill(updated);
+}
+
+export function updateBillLineQuantity(
+  bill: ActiveBill,
+  lineId: string,
+  nextQty: number,
+): ActiveBill {
+  if (bill.confirmed) return bill;
+  const clamped = Math.max(0.25, Math.round(nextQty * 100) / 100);
+  const updated: ActiveBill = {
+    ...bill,
+    items: bill.items.map((line) =>
+      line.id === lineId ? { ...line, quantity: clamped } : line,
+    ),
+  };
+  return recalculateBill(updated);
+}
+
+export function setBillPaymentMode(
+  bill: ActiveBill,
+  mode: 'paid' | 'baaki' | 'custom',
+  customPaidPaise?: number,
+): ActiveBill {
+  if (bill.confirmed) return bill;
+  const total = bill.totalPaise;
+  if (mode === 'paid') {
+    return recalculateBill({ ...bill, paymentStatus: 'paid', baakiPaise: 0 }, total);
+  }
+  if (mode === 'baaki') {
+    return recalculateBill({ ...bill, paymentStatus: 'baaki' }, 0);
+  }
+  return recalculateBill({ ...bill, paymentStatus: 'partial' }, customPaidPaise ?? 0);
+}
+
+export function confirmBillInStore(
+  state: StoreState,
+  bill: ActiveBill,
+): { state: StoreState; bill: ActiveBill; alreadyConfirmed: boolean } {
+  const settled = recalculateBill(bill);
+  if (settled.totalPaise <= 0) {
+    return { state, bill: settled, alreadyConfirmed: false };
+  }
+  if (settled.confirmed || state.confirmedBillIds.includes(settled.billId)) {
+    return {
+      state,
+      bill: { ...settled, confirmed: true },
+      alreadyConfirmed: true,
+    };
+  }
+
+  const nextCatalog: CatalogItem[] = state.catalog.map((cat) => {
+    const deducted = settled.items
+      .filter((line) => !line.outOfStock && line.itemId === cat.id)
+      .reduce((sum, line) => sum + line.quantity, 0);
+    if (deducted <= 0) return cat;
+    const nextStock = Math.max(0, Math.round((cat.stock - deducted) * 100) / 100);
+    return { ...cat, stock: nextStock };
+  });
+
+  const nextQueue = settled.sourceQueueId
+    ? state.queue.map((q) =>
+        q.id === settled.sourceQueueId ? { ...q, processed: true } : q,
+      )
+    : state.queue;
+
+  const confirmedBill: ActiveBill = {
+    ...settled,
+    confirmed: true,
+    confirmedAt: Date.now(),
+  };
+
+  return {
+    alreadyConfirmed: false,
+    bill: confirmedBill,
+    state: {
+      ...state,
+      catalog: nextCatalog,
+      queue: nextQueue,
+      todayPaidPaise: state.todayPaidPaise + confirmedBill.paidPaise,
+      todayBaakiPaise: state.todayBaakiPaise + confirmedBill.baakiPaise,
+      confirmedBillIds: [...state.confirmedBillIds, confirmedBill.billId],
+    },
+  };
+}
+
+export function upsertDraftSku(
+  drafts: DraftSku[],
+  proposal: DraftSkuProposal,
+): { drafts: DraftSku[]; draft: DraftSku; deduplicated: boolean } {
+  const norm = proposal.name.trim().toLowerCase();
+  const existing = drafts.find((d) => d.name.trim().toLowerCase() === norm);
+  if (existing) {
+    const updated: DraftSku = {
+      ...existing,
+      pricePaise: proposal.pricePaise,
+      stock: proposal.stock,
+      unit: proposal.unit,
+    };
+    return {
+      deduplicated: true,
+      draft: updated,
+      drafts: drafts.map((d) => (d.id === existing.id ? updated : d)),
+    };
+  }
+
+  const created: DraftSku = {
+    id: `draft-${norm.replace(/[^a-z0-9]+/g, '-')}`,
+    name: proposal.name.trim(),
+    pricePaise: proposal.pricePaise,
+    stock: proposal.stock,
+    unit: proposal.unit,
+    photoUri: null,
+    createdAt: Date.now(),
+  };
+  return {
+    deduplicated: false,
+    draft: created,
+    drafts: [created, ...drafts],
+  };
+}
+
+export function publishDraftSku(
+  state: StoreState,
+  draftId: string,
+  photoUri: string,
+): StoreState {
+  const draft = state.draftSkus.find((d) => d.id === draftId);
+  if (!draft) return state;
+
+  const norm = draft.name.trim().toLowerCase();
+  const existingCatalog = state.catalog.find(
+    (c) => c.name.trim().toLowerCase() === norm,
+  );
+
+  const nextCatalog: CatalogItem[] = existingCatalog
+    ? state.catalog.map((c) =>
+        c.id === existingCatalog.id
+          ? {
+              ...c,
+              pricePaise: draft.pricePaise,
+              stock: Math.round((c.stock + draft.stock) * 100) / 100,
+              photoUri,
+            }
+          : c,
+      )
+    : [
+        {
+          id: `item-${norm.replace(/[^a-z0-9]+/g, '-')}`,
+          name: draft.name,
+          pricePaise: draft.pricePaise,
+          stock: draft.stock,
+          unit: draft.unit,
+          aliases: [norm],
+          photoUri,
+        },
+        ...state.catalog,
+      ];
+
+  return {
+    ...state,
+    catalog: nextCatalog,
+    draftSkus: state.draftSkus.filter((d) => d.id !== draftId),
+  };
+}
+
+export function buildUpiUri(upiId: string, baakiPaise: number): string {
+  const pa = (upiId.trim() || 'yourshop@upi');
+  const am = formatRupeesDecimal(Math.max(0, baakiPaise));
+  return `upi://pay?pa=${encodeURIComponent(pa)}&pn=AnjaliCounter&am=${encodeURIComponent(am)}&cu=INR`;
+}
+
+export function sanitizeIndianPhone(rawPhone: string): string {
+  const stripped = rawPhone.replace(/[\s\-()]/g, '');
+  if (!stripped) return '';
+  let digits = stripped;
+  if (digits.startsWith('+91')) {
+    digits = digits.slice(3);
+  } else if (digits.startsWith('91') && digits.length === 12) {
+    digits = digits.slice(2);
+  }
+  digits = digits.replace(/^0+/, '');
+  return digits.replace(/\D/g, '');
+}
+
+export function buildWhatsAppBillMessage(bill: ActiveBill, upiId: string): string {
+  const customer = bill.customerName.trim() || 'ji';
+  const activeLines = bill.items.filter((line) => !line.outOfStock);
+  const itemLines = activeLines.map(
+    (line) =>
+      `- ${line.name} x ${formatQty(line.quantity, line.unit)} = ${formatRs(line.lineTotalPaise)}`,
+  );
+
+  const lines = [
+    `Namaste ${customer}, aapka bill ready hai:`,
+    '',
+    ...itemLines,
+    '',
+    `Total: ${formatRs(bill.totalPaise)}`,
+    `Paid: ${formatRs(bill.paidPaise)}`,
+    `Baaki: ${formatRs(bill.baakiPaise)}`,
+  ];
+
+  if (bill.baakiPaise > 0) {
+    lines.push('', `UPI Pay: ${buildUpiUri(upiId, bill.baakiPaise)}`);
+  } else {
+    lines.push('', 'Dhanyavaad! Payment receive ho gayi hai.');
+  }
+
+  return lines.join('\n');
+}
+
+export function buildWhatsAppUrl(
+  rawPhone: string,
+  message: string,
+): { url: string; normalizedPhone: string } {
+  const phone = sanitizeIndianPhone(rawPhone);
+  const encoded = encodeURIComponent(message);
+  if (phone.length >= 10) {
+    return {
+      url: `https://wa.me/91${phone}?text=${encoded}`,
+      normalizedPhone: phone,
+    };
+  }
+  return {
+    url: `https://wa.me/?text=${encoded}`,
+    normalizedPhone: '',
+  };
+}

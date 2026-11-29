@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Hath-Free Desk",
+    "slug": "hath-free-desk",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#FAF8F4"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Hath-Free Desk records short Push-to-Talk clips (10s max) only when you tap Talk.",
+        "NSPhotoLibraryUsageDescription": "Attach product photos to publish Draft SKUs."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF8F4",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Hath-Free Desk records short Push-to-Talk clips (10s max) only when you tap Talk."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach product photos to publish Draft SKUs.",
+          "cameraPermission": "Take a product photo to publish a Draft SKU."
+        }
+      ]
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

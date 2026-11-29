@@ -42,4 +42,24 @@ This repository is set up for parallel development across multiple human contrib
 
 ## Architecture & Local Setup
 
-> **Status:** Repository initialized and awaiting the technical specification prompt. Architecture, folder layout, environment variables, and run commands will be populated here once the technical spec is finalized.
+Built with **React Native + Expo (SDK 58, TypeScript)** — Expo-safe without ejecting, offline-first via `AsyncStorage` (with in-memory fallback), and 100% demoable with **zero API keys**.
+
+### Quick Start
+```bash
+npm install
+npm test          # Deterministic Hinglish parser, integer-paise billing, stock, UPI & WhatsApp tests
+npm run typecheck # TypeScript strict check
+npx expo start    # Scan QR in Expo Go (Android / iOS) or press 'w' for web preview
+```
+
+### Optional Environment Variables
+Copy `.env.example` to `.env` only if you want live speech-to-text audio upload (`EXPO_PUBLIC_SPEECH_API_URL` + `EXPO_PUBLIC_SPEECH_API_KEY`). Without keys, Push-to-Talk runs in offline demo mode (`"Speech key not set - demo mode"`) and cycles seeded workshop clips.
+
+### Module Layout
+- `App.tsx` — Root workbench shell (Header, 2 Tabs, Slide-Up Bill Sheet, `AppState` & TTS/mic lifecycle guards)
+- `src/core/parser.ts` — Pure 4-stage `parseUtterance()` (banter strip → intent → Hinglish numbers/units → Shop Memory before catalog aliases)
+- `src/core/billing.ts` — Integer-paise math, Out-of-Stock exclusion, idempotent stock deduction, `upi://pay` URI & `wa.me` builder
+- `src/core/seed.ts` — Seeded *Anjali's Patchwork & Home Counter* store, queue notes & dock clips
+- `src/voice/transcribeAdapter.ts` — Swappable `transcribeAudio()` adapter
+- `src/components/` — High-contrast 20–24sp, 56dp+ touch-target UI (`Header`, `LiveWorkbenchTab`, `InventoryTab`, `BillSheet`, `TranscriptBox`)
+- `tests/core.test.ts` — Deterministic unit test suite (`node --test`)

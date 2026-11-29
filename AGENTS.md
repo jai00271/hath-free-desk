@@ -66,9 +66,28 @@ Because **Antigravity**, **Claude Code**, **Cursor**, and human teammates work o
 
 ## 4. Architecture, Tech Stack & Commands
 
-> **TBD — Awaiting Technical Prompt.**
-> Once the technical specification is provided, update this section with:
-> - Exact tech stack (frontend, backend, database, speech/STT/TTS, LLM extraction layer)
-> - Repository folder ownership map
-> - Install, dev, build, lint, and test commands
-> - Shared API & domain data contracts
+- **Framework:** React Native + Expo (TypeScript, Expo-safe only — **never eject**).
+- **Persistence:** Offline `@react-native-async-storage/async-storage` with automatic in-memory fallback (`src/core/storage.ts`).
+- **Native APIs:** `expo-audio` (mic Push-to-Talk, 10s cap), `expo-speech` (`hi-IN`/`en-IN` TTS), `expo-haptics`, `expo-image-picker`, `react-native-qrcode-svg` (offline UPI QR), `expo-clipboard`, `react-native` `Share` & `Linking`, `@expo/vector-icons`.
+- **Voice Adapter:** Swappable `transcribeAudio()` in `src/voice/transcribeAdapter.ts`. Runs fully offline with zero API keys (demo mode + seeded clips); switches to real audio upload when `EXPO_PUBLIC_SPEECH_API_KEY` + `EXPO_PUBLIC_SPEECH_API_URL` are set.
+- **Feature Flags (`src/core/featureFlags.ts`):** `ENABLE_BLUETOOTH_TRIGGER` and `ENABLE_ANDROID_SHARE_INTAKE` (default `false` — Expo-safe boundaries without ejecting).
+
+### Repository Map
+- `App.tsx` — Root workbench shell (Header, 2 Tabs, Slide-Up Bill Sheet, lifecycle guards).
+- `src/core/types.ts` — Shared domain types (money stored strictly as integer paise).
+- `src/core/seed.ts` — Seeded store (*Anjali's Patchwork & Home Counter*), 6 items, 3 Shop Memory rules, 2 WhatsApp Queue cards, 3 dock test clips.
+- `src/core/parser.ts` — Pure 4-stage `parseUtterance()` (banter strip → intent → Hinglish numbers/units → Shop Memory before catalog aliases).
+- `src/core/billing.ts` — Deterministic integer-paise totals, Out-of-Stock exclusion, clamped Paid/Baaki math, idempotent stock deduction, `upi://pay` URI, phone normalization & `wa.me` link/message builder.
+- `src/core/storage.ts` — AsyncStorage + in-memory fallback persistence.
+- `src/core/featureFlags.ts` — Optional native capability feature flags.
+- `src/voice/transcribeAdapter.ts` — Swappable `transcribeAudio()` + `expo-audio` 10s PTT capture + `expo-speech` confirmation lifecycle.
+- `src/components/` — High-contrast 20–24sp, 56dp+ touch target UI (`Header.tsx`, `LiveWorkbenchTab.tsx`, `InventoryTab.tsx`, `BillSheet.tsx`, `TranscriptBox.tsx`, `theme.ts`).
+- `tests/` — Deterministic unit tests (`node --test`).
+
+### Commands
+```bash
+npm install          # Install dependencies
+npx expo start       # Start Expo dev server (Android / iOS / Web)
+npm run typecheck    # TypeScript check (tsc --noEmit)
+npm test             # Run deterministic parser, billing, stock & URI tests
+```

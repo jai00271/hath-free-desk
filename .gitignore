@@ -5,8 +5,11 @@
 *.pem
 *.key
 
-# Node / JS / TS
+# Node / JS / TS / Expo
 node_modules/
+.expo/
+.expo-shared/
+.expo-verify-dist/
 dist/
 build/
 .next/

@@ -41,6 +41,11 @@ This repository is set up for parallel development across multiple human contrib
 
 ---
 
+## Live Web Preview
+
+- **Shareable Demo URL (GitHub Pages):** https://jai00271.github.io/hath-free-desk/
+- Re-deploy after changes with `npm run deploy:pages`.
+
 ## Architecture & Local Setup
 
 Built with **React Native + Expo (SDK 58, TypeScript)** — Expo-safe without ejecting, offline-first via `AsyncStorage` (with in-memory fallback), and 100% demoable with **zero API keys**.

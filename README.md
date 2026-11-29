@@ -37,6 +37,7 @@ This repository is set up for parallel development across multiple human contrib
   - Claude / Claude Code: [`CLAUDE.md`](./CLAUDE.md)
   - Cursor: [`.cursor/rules/project-context.mdc`](./.cursor/rules/project-context.mdc)
 - **Live Task Coordination:** Check and claim work slices in [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md) to avoid merge conflicts.
+- **Technical Specification History:** [`docs/TECHNICAL_SPEC.md`](./docs/TECHNICAL_SPEC.md)
 
 ---
 

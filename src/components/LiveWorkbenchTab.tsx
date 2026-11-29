@@ -21,6 +21,7 @@ interface LiveWorkbenchTabProps {
   transcriptSource: string | null;
   statusBanner: string | null;
   isRecording: boolean;
+  isStreaming: boolean;
   recordingSeconds: number;
   isSpeakingConfirmation: boolean;
   canUndo: boolean;
@@ -49,6 +50,7 @@ export function LiveWorkbenchTab({
   transcriptSource,
   statusBanner,
   isRecording,
+  isStreaming,
   recordingSeconds,
   isSpeakingConfirmation,
   canUndo,
@@ -122,6 +124,7 @@ export function LiveWorkbenchTab({
             segments={segments}
             visibleWordLimit={visibleWordLimit}
             isRecording={isRecording}
+            isStreaming={isStreaming}
             sourceLabel={transcriptSource}
           />
         ) : null}
@@ -198,7 +201,10 @@ export function LiveWorkbenchTab({
 
                   <View style={styles.queueIdentity}>
                     <View style={styles.nameLine}>
-                      <Text style={styles.queueCustomer}>{card.customerName}</Text>
+                      <View style={styles.nameWithDot}>
+                        {!card.processed ? <View style={styles.unreadDot} /> : null}
+                        <Text style={styles.queueCustomer}>{card.customerName}</Text>
+                      </View>
                       <Text style={styles.queueTime}>{card.receivedLabel}</Text>
                     </View>
                     <View style={styles.badgeRow}>
@@ -436,6 +442,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  nameWithDot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#25D366',
   },
   queueCustomer: {
     fontSize: TYPE.body,

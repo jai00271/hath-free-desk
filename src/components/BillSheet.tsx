@@ -23,6 +23,7 @@ import {
 } from '../core/billing';
 import type { ActiveBill } from '../core/types';
 import { Icon } from './Icons';
+import { ProductSwatch } from './ProductSwatch';
 import { TranscriptBox } from './TranscriptBox';
 import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
 
@@ -33,7 +34,7 @@ interface BillSheetProps {
   isRecording: boolean;
   recordingSeconds: number;
   visibleWordLimit: number | null;
-  statusBanner: string | null;
+  sheetToast: string | null;
   onClose: () => void;
   onVoiceUndoMicPress: () => void;
   onQuickVoiceCommand: (commandText: string) => void;
@@ -51,7 +52,7 @@ export function BillSheet({
   isRecording,
   recordingSeconds,
   visibleWordLimit,
-  statusBanner,
+  sheetToast,
   onClose,
   onVoiceUndoMicPress,
   onQuickVoiceCommand,
@@ -72,6 +73,7 @@ export function BillSheet({
   useEffect(() => {
     if (!bill) {
       setWhatsAppPreview(null);
+      setCopyNotice(null);
       return;
     }
     setPaidInput(formatRupeesDecimal(bill.paidPaise));
@@ -81,10 +83,11 @@ export function BillSheet({
 
   const upiUri = buildUpiUri(upiId, bill.baakiPaise);
   const canConfirm = bill.totalPaise > 0;
+  const isPaidFull = bill.totalPaise > 0 && bill.baakiPaise === 0;
 
   const handleCopyUpi = async () => {
     await Clipboard.setStringAsync(upiUri);
-    setCopyNotice('UPI payment link copied to clipboard');
+    setCopyNotice('UPI payment link copied');
   };
 
   const handleCustomPaidChange = (raw: string) => {
@@ -102,16 +105,16 @@ export function BillSheet({
     const message = buildWhatsAppBillMessage(targetBill, upiId);
     const { url } = buildWhatsAppUrl(targetBill.phone, message);
 
-    let note = 'Bill confirmed & stock updated. Opened WhatsApp.';
+    let note = 'Bill locked & stock updated. Opened WhatsApp.';
     try {
       const supported = await Linking.canOpenURL(url);
       if (supported) {
         await Linking.openURL(url);
       } else {
-        note = 'Bill confirmed & stock updated. Copy or share the WhatsApp bill below.';
+        note = 'Bill locked & stock updated. Copy or share the WhatsApp bill below.';
       }
     } catch {
-      note = 'Bill confirmed & stock updated. Copy or share the WhatsApp bill below.';
+      note = 'Bill locked & stock updated. Copy or share the WhatsApp bill below.';
     }
 
     setWhatsAppPreview({ message, url, note });
@@ -134,6 +137,8 @@ export function BillSheet({
     }
   };
 
+  const activeToast = copyNotice || sheetToast;
+
   return (
     <Modal
       visible={visible}
@@ -148,13 +153,16 @@ export function BillSheet({
           onPress={onClose}
           style={styles.scrimTop}
         />
+
         <View style={styles.sheetRoot}>
-          {/* Sheet handle + clean header */}
+          {/* Sheet handle + Customer + Hero Total Header */}
           <View style={styles.topBar}>
             <View style={styles.dragHandle} />
             <View style={styles.topRow}>
               <View style={styles.topTitleWrap}>
-                <Text style={styles.sheetTitle}>{bill.customerName}</Text>
+                <Text style={styles.sheetTitle} numberOfLines={1}>
+                  {bill.customerName}
+                </Text>
                 <View style={styles.statusPillRow}>
                   <View
                     style={[
@@ -163,10 +171,35 @@ export function BillSheet({
                     ]}
                   />
                   <Text style={styles.sheetSub}>
-                    {bill.confirmed ? 'Confirmed · Stock updated' : 'Draft bill · Tap to edit'}
+                    {bill.confirmed ? 'Confirmed · Stock deducted' : 'Draft bill'}
                   </Text>
                 </View>
               </View>
+
+              <View
+                style={[
+                  styles.heroAmountPill,
+                  isPaidFull ? styles.heroPaidPill : styles.heroBaakiPill,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.heroAmountText,
+                    isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
+                  ]}
+                >
+                  {formatRs(bill.totalPaise)}
+                </Text>
+                <Text
+                  style={[
+                    styles.heroStatusText,
+                    isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
+                  ]}
+                >
+                  {isPaidFull ? 'Paid' : `${formatRs(bill.baakiPaise)} Baaki`}
+                </Text>
+              </View>
+
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close bill sheet"
@@ -187,16 +220,15 @@ export function BillSheet({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Filtered transcript kept visible above the bill */}
+            {/* Compact filtered transcript always visible above items without burying the bill */}
             <TranscriptBox
               segments={bill.segments}
               visibleWordLimit={visibleWordLimit}
               isRecording={isRecording}
-              sourceLabel="Filtered Transcript"
               compact
             />
 
-            {/* Inline Voice Undo / Mic bar */}
+            {/* Sleek inline Voice Undo / Mic bar */}
             <View style={styles.voiceBar}>
               <Pressable
                 accessibilityRole="button"
@@ -212,7 +244,7 @@ export function BillSheet({
               >
                 <Icon
                   name={isRecording ? 'stop' : 'mic'}
-                  size={18}
+                  size={17}
                   color="#FFFFFF"
                 />
                 <Text style={styles.inlineMicText}>
@@ -250,16 +282,16 @@ export function BillSheet({
               ) : null}
             </View>
 
-            {statusBanner ? (
-              <View style={styles.noticeBox}>
-                <Icon name="volume" size={18} color={COLORS.primary} />
-                <Text style={styles.noticeText}>{statusBanner}</Text>
+            {activeToast ? (
+              <View style={styles.toastBar}>
+                <Icon name="check-circle" size={16} color={COLORS.successDark} />
+                <Text style={styles.toastText}>{activeToast}</Text>
               </View>
             ) : null}
 
-            {/* Itemized rows */}
+            {/* Itemized rows (immediately visible above the fold on mobile!) */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Items ({bill.items.length})</Text>
+              <Text style={styles.sectionTitle}>Bill Items ({bill.items.length})</Text>
               <View style={styles.groupedCard}>
                 {bill.items.map((line, idx) => {
                   const step = line.unit === 'kg' ? 0.5 : 1;
@@ -273,6 +305,7 @@ export function BillSheet({
                       ]}
                     >
                       <View style={styles.itemTopRow}>
+                        <ProductSwatch name={line.name} size={42} />
                         <View style={styles.itemInfo}>
                           <Text
                             style={[
@@ -287,7 +320,7 @@ export function BillSheet({
                           </Text>
                           {line.matchedViaMemory ? (
                             <View style={styles.memoryChip}>
-                              <Icon name="sparkle" size={12} color={COLORS.successDark} />
+                              <Icon name="sparkle" size={11} color={COLORS.successDark} />
                               <Text style={styles.memoryChipText}>
                                 Memory · {line.memoryPhrase}
                               </Text>
@@ -317,7 +350,7 @@ export function BillSheet({
                               (bill.confirmed || line.outOfStock) && styles.qtyBtnDisabled,
                             ]}
                           >
-                            <Icon name="minus" size={18} color={COLORS.ink} />
+                            <Icon name="minus" size={17} color={COLORS.ink} />
                           </Pressable>
                           <Text style={styles.qtyVal}>
                             {formatQty(line.quantity, line.unit)}
@@ -332,7 +365,7 @@ export function BillSheet({
                               (bill.confirmed || line.outOfStock) && styles.qtyBtnDisabled,
                             ]}
                           >
-                            <Icon name="plus" size={18} color={COLORS.ink} />
+                            <Icon name="plus" size={17} color={COLORS.ink} />
                           </Pressable>
                         </View>
 
@@ -349,7 +382,7 @@ export function BillSheet({
                         >
                           <Icon
                             name={line.outOfStock ? 'undo' : 'slash'}
-                            size={15}
+                            size={14}
                             color={line.outOfStock ? '#FFFFFF' : COLORS.danger}
                           />
                           <Text
@@ -371,7 +404,7 @@ export function BillSheet({
             {/* Paid / Baaki split */}
             <View style={styles.totalsCard}>
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Bill Total</Text>
+                <Text style={styles.totalLabel}>Payment Split</Text>
                 <Text style={styles.totalValue}>{formatRs(bill.totalPaise)}</Text>
               </View>
 
@@ -382,14 +415,14 @@ export function BillSheet({
                   onPress={() => onSetPaymentMode('paid')}
                   style={[
                     styles.segBtn,
-                    bill.baakiPaise === 0 && bill.totalPaise > 0 && styles.segBtnPaidActive,
+                    isPaidFull && styles.segBtnPaidActive,
                     bill.confirmed && styles.qtyBtnDisabled,
                   ]}
                 >
                   <Text
                     style={[
                       styles.segBtnText,
-                      bill.baakiPaise === 0 && bill.totalPaise > 0 && styles.segBtnTextActive,
+                      isPaidFull && styles.segBtnTextActive,
                     ]}
                   >
                     All Paid
@@ -442,16 +475,21 @@ export function BillSheet({
               </View>
             </View>
 
-            {/* Offline UPI QR (hidden when baaki is 0) */}
+            {/* Offline UPI QR (PhonePe / GPay style, hidden when baaki is 0) */}
             {bill.baakiPaise > 0 ? (
               <View style={styles.qrCard}>
-                <Text style={styles.qrTitle}>
-                  Scan UPI QR · {formatRs(bill.baakiPaise)} Baaki
-                </Text>
+                <View style={styles.qrHeader}>
+                  <Text style={styles.qrTitle}>Scan to Pay via UPI</Text>
+                  <View style={styles.qrAmountBadge}>
+                    <Text style={styles.qrAmountText}>
+                      {formatRs(bill.baakiPaise)}
+                    </Text>
+                  </View>
+                </View>
                 <View style={styles.qrInner}>
                   <QRCode
                     value={upiUri}
-                    size={168}
+                    size={164}
                     color={COLORS.ink}
                     backgroundColor="#FFFFFF"
                   />
@@ -468,13 +506,13 @@ export function BillSheet({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Icon name="copy" size={18} color={COLORS.primary} />
+                  <Icon name="copy" size={17} color={COLORS.primary} />
                   <Text style={styles.copyUpiText}>Copy UPI Link</Text>
                 </Pressable>
               </View>
             ) : (
               <View style={styles.paidDoneBox}>
-                <Icon name="check-circle" size={22} color={COLORS.successDark} />
+                <Icon name="check-circle" size={20} color={COLORS.successDark} />
                 <Text style={styles.paidDoneText}>
                   Fully paid — UPI QR hidden.
                 </Text>
@@ -496,33 +534,6 @@ export function BillSheet({
               />
             </View>
 
-            {copyNotice ? (
-              <View style={styles.noticeBox}>
-                <Icon name="check-circle" size={18} color={COLORS.successDark} />
-                <Text style={styles.noticeText}>{copyNotice}</Text>
-              </View>
-            ) : null}
-
-            {/* Confirm & Send on WhatsApp */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Confirm and send bill on WhatsApp"
-              disabled={!canConfirm}
-              onPress={() => void handleConfirmAndWhatsApp()}
-              style={({ pressed }) => [
-                styles.confirmBtn,
-                !canConfirm && styles.disabledBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name="whatsapp" size={24} color="#FFFFFF" />
-              <Text style={styles.confirmBtnText}>
-                {bill.confirmed
-                  ? 'Confirmed · Send Again on WhatsApp'
-                  : 'Confirm & Send on WhatsApp'}
-              </Text>
-            </Pressable>
-
             {/* Inline WhatsApp Preview + Copy/Share fallback */}
             {whatsAppPreview ? (
               <View style={styles.previewCard}>
@@ -541,7 +552,7 @@ export function BillSheet({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Icon name="copy" size={18} color={COLORS.ink} />
+                    <Icon name="copy" size={17} color={COLORS.ink} />
                     <Text style={styles.previewActionText}>Copy Bill</Text>
                   </Pressable>
                   <Pressable
@@ -552,13 +563,40 @@ export function BillSheet({
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Icon name="share" size={18} color={COLORS.ink} />
+                    <Icon name="share" size={17} color={COLORS.ink} />
                     <Text style={styles.previewActionText}>Share Sheet</Text>
                   </Pressable>
                 </View>
               </View>
             ) : null}
           </ScrollView>
+
+          {/* Sticky Bottom Checkout Footer (always 1 tap away!) */}
+          <View style={styles.stickyFooter}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Confirm and send bill on WhatsApp"
+              disabled={!canConfirm}
+              onPress={() => void handleConfirmAndWhatsApp()}
+              style={({ pressed }) => [
+                styles.confirmBtn,
+                !canConfirm && styles.disabledBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Icon name="whatsapp" size={23} color="#FFFFFF" />
+              <View style={styles.confirmTextWrap}>
+                <Text style={styles.confirmBtnText}>
+                  {bill.confirmed
+                    ? 'Confirmed · Send Again on WhatsApp'
+                    : `Confirm & Send · ${formatRs(bill.totalPaise)}`}
+                </Text>
+                <Text style={styles.confirmSubText}>
+                  Deterministic bill · Rs 0 Meta API fee
+                </Text>
+              </View>
+            </Pressable>
+          </View>
         </View>
       </View>
     </Modal>
@@ -568,13 +606,13 @@ export function BillSheet({
 const styles = StyleSheet.create({
   webShell: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: 'rgba(15, 23, 42, 0.48)',
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
   scrimTop: {
     width: '100%',
-    height: 44,
+    height: 36,
   },
   sheetRoot: {
     flex: 1,
@@ -591,7 +629,7 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.hairline,
     paddingHorizontal: SIZES.padMd,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 11,
     gap: 6,
   },
   dragHandle: {
@@ -605,25 +643,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
   topTitleWrap: {
     flex: 1,
     gap: 2,
   },
   sheetTitle: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
     color: COLORS.ink,
   },
   statusPillRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   stateDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
   },
   stateDotDraft: {
@@ -633,14 +671,42 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.success,
   },
   sheetSub: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.inkSecondary,
   },
+  heroAmountPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 12,
+    alignItems: 'flex-end',
+  },
+  heroPaidPill: {
+    backgroundColor: COLORS.successSoft,
+  },
+  heroBaakiPill: {
+    backgroundColor: COLORS.dangerSoft,
+  },
+  heroAmountText: {
+    fontSize: 17,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  heroStatusText: {
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  heroPaidText: {
+    color: COLORS.successDark,
+  },
+  heroBaakiText: {
+    color: COLORS.danger,
+  },
   closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: COLORS.bg,
     justifyContent: 'center',
     alignItems: 'center',
@@ -650,35 +716,35 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: SIZES.padMd,
-    gap: 12,
-    paddingBottom: 36,
+    gap: 11,
+    paddingBottom: 22,
   },
   voiceBar: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 7,
   },
   inlineMicBtn: {
     flex: 1.2,
-    minHeight: 50,
+    minHeight: 46,
     backgroundColor: COLORS.primary,
     borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    gap: 6,
   },
   inlineMicLive: {
     backgroundColor: COLORS.danger,
   },
   inlineMicText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   quickUndoBtn: {
-    minHeight: 50,
-    paddingHorizontal: 13,
+    minHeight: 46,
+    paddingHorizontal: 12,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.hairlineStrong,
@@ -687,28 +753,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quickUndoText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.ink,
   },
   quickCancelBtn: {
-    minHeight: 50,
-    paddingHorizontal: 13,
+    minHeight: 46,
+    paddingHorizontal: 12,
     backgroundColor: COLORS.dangerSoft,
     borderRadius: SIZES.radiusPill,
     justifyContent: 'center',
     alignItems: 'center',
   },
   quickCancelText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.danger,
+  },
+  toastBar: {
+    backgroundColor: COLORS.successSoft,
+    borderWidth: 1,
+    borderColor: COLORS.successBorder,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toastText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.successDark,
   },
   section: {
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: COLORS.ink,
     paddingHorizontal: 2,
@@ -726,7 +809,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.hairline,
   },
   itemRow: {
-    padding: 14,
+    padding: 12,
     gap: 10,
   },
   itemRowOos: {
@@ -734,16 +817,15 @@ const styles = StyleSheet.create({
   },
   itemTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 10,
   },
   itemInfo: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   itemName: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '700',
     color: COLORS.ink,
   },
@@ -765,7 +847,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.successSoft,
     borderRadius: SIZES.radiusPill,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     marginTop: 2,
   },
   memoryChipText: {
@@ -774,7 +856,7 @@ const styles = StyleSheet.create({
     color: COLORS.successDark,
   },
   lineAmount: {
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: '800',
     color: COLORS.ink,
     fontVariant: ['tabular-nums'],
@@ -794,10 +876,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   qtyBtn: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     backgroundColor: COLORS.surface,
-    borderRadius: 22,
+    borderRadius: 21,
     justifyContent: 'center',
     alignItems: 'center',
     ...SHADOWS.card,
@@ -806,16 +888,16 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   qtyVal: {
-    minWidth: 42,
+    minWidth: 40,
     textAlign: 'center',
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: COLORS.ink,
     fontVariant: ['tabular-nums'],
   },
   oosBtn: {
-    minHeight: 46,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 13,
     borderRadius: SIZES.radiusPill,
     backgroundColor: COLORS.dangerSoft,
     flexDirection: 'row',
@@ -826,7 +908,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.danger,
   },
   oosText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.danger,
   },
@@ -838,8 +920,8 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius,
     borderWidth: 1,
     borderColor: COLORS.hairline,
-    padding: 15,
-    gap: 12,
+    padding: 14,
+    gap: 11,
     ...SHADOWS.card,
   },
   totalRow: {
@@ -848,7 +930,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   totalLabel: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     color: COLORS.inkSecondary,
   },
@@ -867,7 +949,7 @@ const styles = StyleSheet.create({
   },
   segBtn: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     borderRadius: SIZES.radiusPill,
     justifyContent: 'center',
     alignItems: 'center',
@@ -879,7 +961,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.danger,
   },
   segBtnText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.inkSecondary,
   },
@@ -892,18 +974,18 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   paidInputLabel: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: COLORS.inkSecondary,
   },
   paidInput: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     borderWidth: 1,
     borderColor: COLORS.hairlineStrong,
     borderRadius: SIZES.radiusSm,
     paddingHorizontal: 12,
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
     color: COLORS.ink,
     backgroundColor: COLORS.bg,
@@ -917,24 +999,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.successSoft,
     borderRadius: SIZES.radiusSm,
-    paddingVertical: 10,
+    paddingVertical: 9,
     alignItems: 'center',
   },
   summaryPillBaaki: {
     flex: 1,
     backgroundColor: COLORS.dangerSoft,
     borderRadius: SIZES.radiusSm,
-    paddingVertical: 10,
+    paddingVertical: 9,
     alignItems: 'center',
   },
   paidSummary: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: COLORS.successDark,
     fontVariant: ['tabular-nums'],
   },
   baakiSummary: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: COLORS.danger,
     fontVariant: ['tabular-nums'],
@@ -944,20 +1026,38 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius,
     borderWidth: 1,
     borderColor: COLORS.hairline,
-    padding: 16,
+    padding: 15,
     alignItems: 'center',
-    gap: 12,
+    gap: 11,
     ...SHADOWS.card,
   },
+  qrHeader: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   qrTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     color: COLORS.ink,
+  },
+  qrAmountBadge: {
+    backgroundColor: COLORS.dangerSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: SIZES.radiusPill,
+  },
+  qrAmountText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.danger,
+    fontVariant: ['tabular-nums'],
   },
   qrInner: {
     padding: 14,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.hairline,
   },
@@ -968,7 +1068,7 @@ const styles = StyleSheet.create({
   },
   copyUpiBtn: {
     alignSelf: 'stretch',
-    minHeight: 50,
+    minHeight: 48,
     borderRadius: SIZES.radiusPill,
     backgroundColor: COLORS.primarySoft,
     flexDirection: 'row',
@@ -977,20 +1077,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   copyUpiText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: COLORS.primary,
   },
   paidDoneBox: {
     backgroundColor: COLORS.successSoft,
     borderRadius: SIZES.radius,
-    padding: 14,
+    padding: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   paidDoneText: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: COLORS.successDark,
   },
@@ -999,8 +1099,8 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius,
     borderWidth: 1,
     borderColor: COLORS.hairline,
-    padding: 14,
-    gap: 8,
+    padding: 13,
+    gap: 7,
     ...SHADOWS.card,
   },
   phoneLabel: {
@@ -1009,49 +1109,14 @@ const styles = StyleSheet.create({
     color: COLORS.inkSecondary,
   },
   phoneInput: {
-    minHeight: 50,
+    minHeight: 48,
     borderWidth: 1,
     borderColor: COLORS.hairlineStrong,
     borderRadius: SIZES.radiusSm,
     paddingHorizontal: 12,
-    fontSize: 18,
+    fontSize: 17,
     color: COLORS.ink,
     backgroundColor: COLORS.bg,
-  },
-  noticeBox: {
-    backgroundColor: COLORS.surface,
-    borderRadius: SIZES.radius,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.ink,
-  },
-  confirmBtn: {
-    minHeight: SIZES.pttHeight,
-    backgroundColor: COLORS.primary,
-    borderRadius: SIZES.radiusPill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 18,
-    ...SHADOWS.cta,
-  },
-  confirmBtnText: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  disabledBtn: {
-    backgroundColor: '#94A3B8',
   },
   previewCard: {
     backgroundColor: COLORS.surface,
@@ -1075,8 +1140,8 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   previewMessage: {
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 21,
     color: COLORS.ink,
   },
   previewActions: {
@@ -1085,7 +1150,7 @@ const styles = StyleSheet.create({
   },
   previewActionBtn: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     backgroundColor: COLORS.bg,
     borderRadius: SIZES.radiusPill,
     borderWidth: 1,
@@ -1096,11 +1161,48 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   previewActionText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.ink,
   },
+  stickyFooter: {
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.hairline,
+    paddingHorizontal: SIZES.padMd,
+    paddingTop: 10,
+    paddingBottom: 14,
+    ...SHADOWS.floating,
+  },
+  confirmBtn: {
+    minHeight: SIZES.pttHeight,
+    backgroundColor: COLORS.primary,
+    borderRadius: SIZES.radiusPill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 18,
+    ...SHADOWS.cta,
+  },
+  confirmTextWrap: {
+    alignItems: 'flex-start',
+  },
+  confirmBtnText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
+  confirmSubText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.brandSubtitle,
+  },
+  disabledBtn: {
+    backgroundColor: '#94A3B8',
+  },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.82,
   },
 });

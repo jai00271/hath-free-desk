@@ -84,8 +84,10 @@ function HathFreeDeskApp() {
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   const [isRecording, setIsRecording] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [isSpeakingConfirmation, setIsSpeakingConfirmation] = useState(false);
+  const [sheetToast, setSheetToast] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
 
   const demoClipIndexRef = useRef(0);
@@ -129,6 +131,7 @@ function HathFreeDeskApp() {
     }
     stopAllSpeech();
     setIsSpeakingConfirmation(false);
+    setIsStreaming(false);
   }, []);
 
   const stopRecordingHardware = useCallback(async (): Promise<string | null> => {
@@ -219,19 +222,22 @@ function HathFreeDeskApp() {
       const nextSegments = parsed.segments;
       setSegments(nextSegments);
       setTranscriptSource(opts.sourceLabel);
+      setIsStreaming(true);
+      setSheetToast(null);
       setStatusBanner(
         opts.preNotice
           ? `${opts.preNotice} · Transcribing...`
           : `Transcribing (${opts.sourceLabel})...`,
       );
 
-      // Stream words quickly (~55ms per word) so filtered banter & memory tags appear live
+      // Stream words quickly (~65ms per word) so filtered banter & memory tags appear live
       const totalWords = countSegmentWords(nextSegments);
       let shown = Math.min(3, totalWords);
       setVisibleWordLimit(shown);
 
       const finishExecution = () => {
         setVisibleWordLimit(null);
+        setIsStreaming(false);
 
         if (parsed.intent === 'cancel') {
           if (!activeBill || activeBill.confirmed) {
@@ -334,6 +340,9 @@ function HathFreeDeskApp() {
 
           const editedItem = parsed.items[0];
           const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
+          setSheetToast(
+            `Updated ${editedItem.name} -> ${editedItem.quantity} · Total ${formatRs(updatedBill.totalPaise)}`,
+          );
           playSpokenConfirmation(
             `Theek hai, ${editedItem.quantity} ${editedItem.name}. Naya total ${formatRs(updatedBill.totalPaise)}.`,
             `${bannerPrefix}Updated ${editedItem.name} -> ${editedItem.quantity}. New Total: ${formatRs(updatedBill.totalPaise)}`,
@@ -394,6 +403,9 @@ function HathFreeDeskApp() {
         // Let mobile users see the filtered transcript & Memory tags for 1.1s before sliding up the bill sheet
         sheetOpenTimerRef.current = setTimeout(() => {
           setBillSheetVisible(true);
+          setStatusBanner(
+            `${nextBill.customerName}: ${formatRs(nextBill.totalPaise)} (${statusWord})`,
+          );
           sheetOpenTimerRef.current = null;
         }, 1100);
       };
@@ -798,6 +810,7 @@ function HathFreeDeskApp() {
             transcriptSource={transcriptSource}
             statusBanner={statusBanner}
             isRecording={isRecording}
+            isStreaming={isStreaming}
             recordingSeconds={recordingSeconds}
             isSpeakingConfirmation={isSpeakingConfirmation}
             canUndo={undoStack.length > 0}
@@ -836,9 +849,10 @@ function HathFreeDeskApp() {
           isRecording={isRecording}
           recordingSeconds={recordingSeconds}
           visibleWordLimit={visibleWordLimit}
-          statusBanner={statusBanner}
+          sheetToast={sheetToast}
           onClose={() => {
             clearTimersAndSpeech();
+            setSheetToast(null);
             setBillSheetVisible(false);
           }}
           onVoiceUndoMicPress={() => void handlePushToTalkPress()}
@@ -923,20 +937,20 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     borderRadius: SIZES.radiusPill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
+    gap: 5,
+    paddingHorizontal: 6,
   },
   tabBtnActive: {
     backgroundColor: COLORS.surface,
     ...SHADOWS.card,
   },
   tabText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.inkSecondary,
     flexShrink: 1,

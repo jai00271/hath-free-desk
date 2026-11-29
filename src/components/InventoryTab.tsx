@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +12,8 @@ import { formatQty, formatRs } from '../core/billing';
 import { SAMPLE_PRODUCT_PHOTO_URI } from '../core/seed';
 import type { CatalogItem, DraftSku, ShopMemoryRule } from '../core/types';
 import { Icon } from './Icons';
-import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
+import { ProductSwatch } from './ProductSwatch';
+import { COLORS, SHADOWS, SIZES } from './theme';
 
 interface InventoryTabProps {
   catalog: CatalogItem[];
@@ -110,9 +110,7 @@ export function InventoryTab({
           draftSkus.map((draft) => (
             <View key={draft.id} style={styles.draftCard}>
               <View style={styles.draftTop}>
-                <View style={styles.draftBadgeIcon}>
-                  <Icon name="camera" size={20} color={COLORS.warning} />
-                </View>
+                <ProductSwatch name={draft.name} size={46} />
                 <View style={styles.rowTitleWrap}>
                   <Text style={styles.itemName}>{draft.name}</Text>
                   <Text style={styles.itemMeta}>
@@ -169,9 +167,6 @@ export function InventoryTab({
           {catalog.map((item, idx) => {
             const step = item.unit === 'kg' ? 0.5 : 1;
             const isLow = item.stock <= 2;
-            const isRealPhoto =
-              Boolean(item.photoUri) &&
-              item.photoUri !== SAMPLE_PRODUCT_PHOTO_URI;
 
             return (
               <View
@@ -182,16 +177,7 @@ export function InventoryTab({
                 ]}
               >
                 <View style={styles.stockLeft}>
-                  {isRealPhoto && item.photoUri ? (
-                    <Image
-                      source={{ uri: item.photoUri }}
-                      style={styles.thumb}
-                    />
-                  ) : item.photoUri === SAMPLE_PRODUCT_PHOTO_URI ? (
-                    <View style={styles.sampleThumb}>
-                      <Icon name="package" size={20} color={COLORS.primary} />
-                    </View>
-                  ) : null}
+                  <ProductSwatch name={item.name} photoUri={item.photoUri} size={44} />
 
                   <View style={styles.rowTitleWrap}>
                     <Text style={styles.itemName}>{item.name}</Text>

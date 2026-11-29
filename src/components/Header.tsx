@@ -1,33 +1,31 @@
-import React, { useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { formatRupeesDecimal } from '../core/billing';
-import { Icon } from './Icons';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { STR } from '../copy/strings';
+import { DEFAULT_UPI_ID } from '../core/seed';
 import type { MeasurableViewRef } from './GuidedSpotlight';
-import { COLORS, SHADOWS, SIZES } from './theme';
+import { Icon, type IconName } from './Icons';
+import { COLORS, FONT, SIZES, TYPE } from './theme';
+import { money } from './view';
 
 export type ActiveTab = 'workbench' | 'inventory';
+export type SettingsPanel = 'menu' | 'upi' | 'reset' | null;
 
 interface HeaderProps {
   storeName: string;
   todayPaidPaise: number;
   todayBaakiPaise: number;
-  isRecording: boolean;
-  recordingSeconds: number;
   upiId: string;
   activeTab: ActiveTab;
   draftSkuCount: number;
+  panel: SettingsPanel;
   kpiRef?: MeasurableViewRef;
   catalogTabRef?: MeasurableViewRef;
+  /** The station board, between the app bar and the tabs. */
+  children: React.ReactNode;
+  onChangePanel: (panel: SettingsPanel) => void;
   onSelectTab: (tab: ActiveTab) => void;
   onUpdateUpiId: (nextUpi: string) => void;
   onResetDemo: () => void;
-  onMicPillPress: () => void;
   onStartTour: () => void;
 }
 
@@ -35,260 +33,172 @@ export function Header({
   storeName,
   todayPaidPaise,
   todayBaakiPaise,
-  isRecording,
-  recordingSeconds,
   upiId,
   activeTab,
   draftSkuCount,
+  panel,
   kpiRef,
   catalogTabRef,
+  children,
+  onChangePanel,
   onSelectTab,
   onUpdateUpiId,
   onResetDemo,
-  onMicPillPress,
   onStartTour,
 }: HeaderProps) {
-  const [editingUpi, setEditingUpi] = useState(false);
-  const [confirmingReset, setConfirmingReset] = useState(false);
   const [upiDraft, setUpiDraft] = useState(upiId);
 
+  useEffect(() => {
+    if (panel === 'upi') setUpiDraft(upiId);
+  }, [panel, upiId]);
+
   const handleSaveUpi = () => {
-    const cleaned = upiDraft.trim() || 'yourshop@upi';
-    onUpdateUpiId(cleaned);
-    setUpiDraft(cleaned);
-    setEditingUpi(false);
+    onUpdateUpiId(upiDraft.trim() || DEFAULT_UPI_ID);
+    onChangePanel(null);
+  };
+
+  const menu: Array<{ icon: IconName; label: string; onPress: () => void }> = [
+    { icon: 'qr', label: STR.header.editUpi, onPress: () => onChangePanel('upi') },
+    {
+      icon: 'help',
+      label: STR.header.guide,
+      onPress: () => {
+        onChangePanel(null);
+        onStartTour();
+      },
+    },
+    { icon: 'refresh', label: STR.header.reset, onPress: () => onChangePanel('reset') },
+  ];
+
+  const tab = (id: ActiveTab, icon: IconName, label: string, badge: number) => {
+    const active = activeTab === id;
+    const color = active ? COLORS.ink : COLORS.mutedText;
+    return (
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        aria-selected={active}
+        onPress={() => onSelectTab(id)}
+        style={styles.tab}
+      >
+        <Icon name={icon} size={22} color={color} />
+        <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+        {badge > 0 ? <Text style={styles.badge}>{badge}</Text> : null}
+        {active ? <View style={styles.tabIndicator} /> : null}
+      </Pressable>
+    );
   };
 
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.topSection}>
-        <View style={styles.brandRow}>
-          <View style={styles.shopEmblem}>
-            <Icon name="mic" size={19} color="#FFFFFF" strokeWidth={2.2} />
-          </View>
-          <View style={styles.titleBlock}>
-            <Text style={styles.appTitle} numberOfLines={1}>
-              Hath-Free Desk
-            </Text>
-            <Text style={styles.appSubtitle} numberOfLines={1}>
-              Hands-free voice billing
-            </Text>
-          </View>
-
-          <View style={styles.topActions}>
-            {isRecording ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Stop microphone recording"
-                onPress={onMicPillPress}
-                style={({ pressed }) => [
-                  styles.livePill,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={styles.liveDot} />
-                <Text style={styles.livePillText}>{recordingSeconds}s</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Highlight key parts of this screen"
-                onPress={() => {
-                  setEditingUpi(false);
-                  setConfirmingReset(false);
-                  onStartTour();
-                }}
-                style={({ pressed }) => [
-                  styles.guidePill,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Icon name="help" size={15} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.guidePillText}>Guide</Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit UPI ID"
-              onPress={() => {
-                setConfirmingReset(false);
-                setUpiDraft(upiId);
-                setEditingUpi((prev) => !prev);
-              }}
-              style={({ pressed }) => [
-                styles.iconPill,
-                editingUpi && styles.iconPillActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name="qr" size={16} color="#FFFFFF" />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Reset Demo"
-              onPress={() => {
-                setEditingUpi(false);
-                setConfirmingReset((prev) => !prev);
-              }}
-              style={({ pressed }) => [
-                styles.iconPill,
-                confirmingReset && styles.iconPillActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name="refresh" size={16} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        </View>
-
-        {editingUpi ? (
-          <View style={styles.upiEditorCard}>
-            <Text style={styles.upiEditorLabel}>Shop UPI ID (for offline ₹0-fee QR)</Text>
-            <View style={styles.upiEditorRow}>
-              <TextInput
-                value={upiDraft}
-                onChangeText={setUpiDraft}
-                placeholder="yourshop@upi"
-                placeholderTextColor={COLORS.inkMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.upiInput}
-                returnKeyType="done"
-                onSubmitEditing={handleSaveUpi}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Save UPI ID"
-                onPress={handleSaveUpi}
-                style={({ pressed }) => [
-                  styles.upiSaveBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.upiSaveText}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {confirmingReset ? (
-          <View style={styles.upiEditorCard}>
-            <Text style={styles.upiEditorLabel}>
-              Reset demo? This clears today's totals and restores sample stock & nicknames.
-            </Text>
-            <View style={styles.upiEditorRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setConfirmingReset(false)}
-                style={({ pressed }) => [
-                  styles.resetCancelBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.resetCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Confirm Reset Demo"
-                onPress={() => {
-                  setConfirmingReset(false);
-                  onResetDemo();
-                }}
-                style={({ pressed }) => [
-                  styles.resetConfirmBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.upiSaveText}>Yes, Reset Demo</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {/* Deterministic Daily Ledger Strip (bilingual for instant global + local clarity) */}
-        <View ref={kpiRef} collapsable={false} style={styles.kpiRow}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Paid Today</Text>
-            <Text style={styles.kpiValuePaid} numberOfLines={1}>
-              ₹{formatRupeesDecimal(todayPaidPaise)}
-            </Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Due (Baaki)</Text>
-            <Text style={styles.kpiValueBaaki} numberOfLines={1}>
-              ₹{formatRupeesDecimal(todayBaakiPaise)}
+    <View>
+      <View style={styles.appBar}>
+        <View style={styles.titleBlock}>
+          <Text style={styles.shopName} numberOfLines={1} accessibilityRole="header">
+            {storeName}
+          </Text>
+          <View ref={kpiRef} collapsable={false} style={styles.todayRow}>
+            <Text style={styles.today} numberOfLines={1}>
+              {STR.header.today} · {STR.header.paid}{' '}
+              <Text style={styles.todayPaid}>{money(todayPaidPaise)}</Text> ·{' '}
+              {STR.header.baaki}{' '}
+              <Text style={styles.todayBaaki}>{money(todayBaakiPaise)}</Text>
             </Text>
           </View>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={STR.header.settings}
+          aria-expanded={panel !== null}
+          onPress={() => onChangePanel(panel ? null : 'menu')}
+          style={({ pressed }) => [
+            styles.menuButton,
+            panel !== null && styles.menuButtonOpen,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Icon name={panel ? 'close' : 'more'} size={28} color={COLORS.surface} />
+        </Pressable>
       </View>
 
-      {/* Clean integrated underline tabs */}
-      <View style={styles.tabRow}>
-        <Pressable
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'workbench' }}
-          onPress={() => onSelectTab('workbench')}
-          style={styles.tabItem}
-        >
-          <View style={styles.tabLabelWrap}>
-            <Icon
-              name="mic"
-              size={15}
-              color={activeTab === 'workbench' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
-            />
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === 'workbench' && styles.tabTextActive,
+      {panel === 'menu' ? (
+        <View style={styles.panel}>
+          {menu.map((entry) => (
+            <Pressable
+              key={entry.label}
+              accessibilityRole="button"
+              onPress={entry.onPress}
+              style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+            >
+              <Icon name={entry.icon} size={24} color={COLORS.ink} />
+              <Text style={styles.menuText}>{entry.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {panel === 'upi' ? (
+        <View style={styles.panel}>
+          <Text style={styles.panelLabel}>{STR.header.upiLabel}</Text>
+          <TextInput
+            value={upiDraft}
+            onChangeText={setUpiDraft}
+            accessibilityLabel={STR.header.upiLabel}
+            placeholder={STR.header.upiPlaceholder}
+            placeholderTextColor={COLORS.mutedText}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoFocus
+            selectTextOnFocus
+            style={styles.input}
+            returnKeyType="done"
+            onSubmitEditing={handleSaveUpi}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleSaveUpi}
+            style={({ pressed }) => [styles.panelButton, styles.saveButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.saveText}>{STR.header.save}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {panel === 'reset' ? (
+        <View style={styles.panel}>
+          <Text style={styles.panelLabel}>{STR.header.resetAsk}</Text>
+          <View style={styles.resetRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onChangePanel(null)}
+              style={({ pressed }) => [styles.panelButton, styles.resetButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.menuText}>{STR.header.cancel}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onChangePanel(null);
+                onResetDemo();
+              }}
+              style={({ pressed }) => [
+                styles.panelButton,
+                styles.resetButton,
+                styles.resetConfirm,
+                pressed && styles.pressed,
               ]}
             >
-              Voice Orders
-            </Text>
+              <Text style={styles.saveText}>{STR.header.resetConfirm}</Text>
+            </Pressable>
           </View>
-          <View
-            style={[
-              styles.tabIndicator,
-              activeTab === 'workbench' && styles.tabIndicatorActive,
-            ]}
-          />
-        </Pressable>
+        </View>
+      ) : null}
 
-        <View ref={catalogTabRef} collapsable={false} style={styles.tabItemWrap}>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'inventory' }}
-            onPress={() => onSelectTab('inventory')}
-            style={styles.tabItem}
-          >
-            <View style={styles.tabLabelWrap}>
-              <Icon
-                name="package"
-                size={15}
-                color={activeTab === 'inventory' ? '#FFFFFF' : 'rgba(255,255,255,0.68)'}
-              />
-              <Text
-                style={[
-                  styles.tabText,
-                  activeTab === 'inventory' && styles.tabTextActive,
-                ]}
-              >
-                Catalog & Memory
-              </Text>
-              {draftSkuCount > 0 ? (
-                <View style={styles.tabCountBadge}>
-                  <Text style={styles.tabCountText}>{draftSkuCount}</Text>
-                </View>
-              ) : null}
-            </View>
-            <View
-              style={[
-                styles.tabIndicator,
-                activeTab === 'inventory' && styles.tabIndicatorActive,
-              ]}
-            />
-          </Pressable>
+      {children}
+
+      <View style={styles.tabRow} accessibilityRole="tablist">
+        <View style={styles.tabWrap}>{tab('workbench', 'receipt', STR.header.tabBill, 0)}</View>
+        <View ref={catalogTabRef} collapsable={false} style={styles.tabWrap}>
+          {tab('inventory', 'package', STR.header.tabSamaan, draftSkuCount)}
         </View>
       </View>
     </View>
@@ -296,248 +206,169 @@ export function Header({
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    backgroundColor: COLORS.brandBar,
-  },
-  topSection: {
-    paddingHorizontal: SIZES.padMd,
-    paddingTop: 10,
-    paddingBottom: 10,
-    gap: 10,
-  },
-  brandRow: {
+  appBar: {
+    backgroundColor: COLORS.boardBlack,
+    minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  shopEmblem: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.26)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 18,
+    paddingRight: 4,
+    paddingBottom: 4,
   },
   titleBlock: {
     flex: 1,
-    gap: 1,
+    minWidth: 0,
   },
-  appTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
+  shopName: {
+    ...FONT.condensed,
+    fontSize: 21,
+    lineHeight: 26,
+    color: COLORS.surface,
   },
-  appSubtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.brandSubtitle,
+  todayRow: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
-  topActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  guidePill: {
-    height: 36,
-    paddingHorizontal: 11,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  guidePillText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  livePill: {
-    height: 36,
-    paddingHorizontal: 11,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: COLORS.danger,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#FFFFFF',
-  },
-  livePillText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
+  today: {
+    ...FONT.regular,
+    fontSize: 17,
+    lineHeight: 24,
+    color: COLORS.onBlackMuted,
     fontVariant: ['tabular-nums'],
   },
-  iconPill: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
+  todayPaid: {
+    ...FONT.bold,
+    color: COLORS.surface,
+  },
+  todayBaaki: {
+    ...FONT.bold,
+    color: COLORS.onBlackRed,
+  },
+  menuButton: {
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
+    borderRadius: SIZES.radius,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  iconPillActive: {
-    backgroundColor: 'rgba(255,255,255,0.28)',
+  menuButtonOpen: {
+    backgroundColor: COLORS.brandGlass,
   },
-  upiEditorCard: {
+  panel: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 11,
-    gap: 7,
-    ...SHADOWS.card,
+    borderBottomWidth: SIZES.boardEdge,
+    borderBottomColor: COLORS.boardBlack,
+    padding: SIZES.padMd,
+    gap: SIZES.padSm,
   },
-  upiEditorLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  upiEditorRow: {
+  menuRow: {
+    minHeight: SIZES.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  upiInput: {
-    flex: 1,
-    minHeight: 44,
-    backgroundColor: COLORS.bg,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.hairlineStrong,
-    paddingHorizontal: 11,
-    fontSize: 16,
-    color: COLORS.ink,
-  },
-  upiSaveBtn: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  upiSaveText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  resetCancelBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.hairlineStrong,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  resetCancelText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  resetConfirmBtn: {
-    flex: 1.2,
-    minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: COLORS.danger,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  kpiCard: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.96)',
-    borderRadius: 13,
+    gap: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    flexDirection: 'row',
+    borderRadius: SIZES.radius,
+    borderWidth: 2,
+    borderColor: COLORS.hairline,
+  },
+  menuText: {
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+  },
+  panelLabel: {
+    ...FONT.semi,
+    fontSize: TYPE.body,
+    lineHeight: 26,
+    color: COLORS.ink,
+  },
+  input: {
+    ...FONT.semi,
+    minHeight: SIZES.minTarget,
+    borderRadius: SIZES.radius,
+    borderWidth: 2,
+    borderColor: COLORS.boardBlack,
+    paddingHorizontal: 12,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+  },
+  panelButton: {
+    minHeight: SIZES.minTarget,
+    borderRadius: SIZES.radius,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
   },
-  kpiLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
+  saveButton: {
+    backgroundColor: COLORS.boardBlack,
   },
-  kpiValuePaid: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.successDark,
-    fontVariant: ['tabular-nums'],
+  saveText: {
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.surface,
   },
-  kpiValueBaaki: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.danger,
-    fontVariant: ['tabular-nums'],
+  resetRow: {
+    flexDirection: 'row',
+    gap: SIZES.padSm,
+  },
+  resetButton: {
+    flex: 1,
+    borderWidth: 2,
+    borderColor: COLORS.hairlineStrong,
+  },
+  resetConfirm: {
+    flex: 1.3,
+    backgroundColor: COLORS.signalRed,
+    borderColor: COLORS.signalRed,
   },
   tabRow: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    height: 57,
+    marginTop: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.hairline,
   },
-  tabItemWrap: {
+  tabWrap: {
     flex: 1,
   },
-  tabItem: {
+  tab: {
     flex: 1,
-    minHeight: 44,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 9,
-  },
-  tabLabelWrap: {
+    minHeight: SIZES.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 8,
   },
   tabText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.7)',
+    ...FONT.semi,
+    fontSize: TYPE.body,
+    color: COLORS.mutedText,
   },
   tabTextActive: {
-    color: '#FFFFFF',
+    ...FONT.bold,
+    color: COLORS.ink,
   },
-  tabCountBadge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#25D366',
-    justifyContent: 'center',
-    alignItems: 'center',
+  badge: {
+    ...FONT.bold,
+    minWidth: 26,
+    textAlign: 'center',
+    fontSize: TYPE.label,
+    color: COLORS.surface,
+    backgroundColor: COLORS.boardBlack,
+    borderRadius: 3,
+    overflow: 'hidden',
     paddingHorizontal: 5,
   },
-  tabCountText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#064E3B',
-  },
   tabIndicator: {
-    height: 3,
-    width: '72%',
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
-    backgroundColor: 'transparent',
-    marginTop: 7,
-  },
-  tabIndicatorActive: {
-    backgroundColor: '#FFFFFF',
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    bottom: 0,
+    height: 4,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: COLORS.boardBlack,
   },
   pressed: {
     opacity: 0.78,

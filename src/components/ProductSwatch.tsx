@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { SAMPLE_PRODUCT_PHOTO_URI } from '../core/seed';
+import { SIZES } from './theme';
 
 interface ProductSwatchProps {
   name: string;
@@ -22,27 +23,27 @@ type CraftKind =
 function resolveCraft(name: string): { kind: CraftKind; bg: string; fg: string; accent: string } {
   const lower = name.toLowerCase();
   if (lower.includes('patchwork') || lower.includes('tote')) {
-    return { kind: 'tote', bg: '#FFF1E6', fg: '#C2410C', accent: '#FDBA74' };
+    return { kind: 'tote', bg: '#FDEBD8', fg: '#B4530A', accent: '#FFD9A8' };
   }
   if (lower.includes('blue') || lower.includes('pouch')) {
-    return { kind: 'pouch', bg: '#EFF6FF', fg: '#1D4ED8', accent: '#93C5FD' };
+    return { kind: 'pouch', bg: '#E4ECF8', fg: '#0B4EA2', accent: '#B7CBEA' };
   }
   if (lower.includes('cotton') || lower.includes('filling')) {
-    return { kind: 'cotton', bg: '#F1F5F9', fg: '#475569', accent: '#CBD5E1' };
+    return { kind: 'cotton', bg: '#EEF0F4', fg: '#4A4F57', accent: '#D3D7DD' };
   }
   if (lower.includes('cushion')) {
-    return { kind: 'cushion', bg: '#FEF9C3', fg: '#A16207', accent: '#FDE047' };
+    return { kind: 'cushion', bg: '#FFF4D6', fg: '#8A6300', accent: '#F5D571' };
   }
   if (lower.includes('kantha') || lower.includes('runner')) {
-    return { kind: 'runner', bg: '#ECFDF5', fg: '#047857', accent: '#6EE7B7' };
+    return { kind: 'runner', bg: '#E9F5EE', fg: '#0A7438', accent: '#BFE0CB' };
   }
   if (lower.includes('jute') || lower.includes('bangle')) {
-    return { kind: 'bangle', bg: '#FEF3C7', fg: '#92400E', accent: '#FCD34D' };
+    return { kind: 'bangle', bg: '#F4ECE0', fg: '#7A4E14', accent: '#E0C9A3' };
   }
   if (lower.includes('indigo') || lower.includes('sling')) {
-    return { kind: 'sling', bg: '#EEF2FF', fg: '#3730A3', accent: '#A5B4FC' };
+    return { kind: 'sling', bg: '#E8EAF6', fg: '#2F3A8F', accent: '#BCC2E6' };
   }
-  return { kind: 'generic', bg: '#E6F4F1', fg: '#075E54', accent: '#99F6E4' };
+  return { kind: 'generic', bg: '#EEF0F4', fg: '#121212', accent: '#D3D7DD' };
 }
 
 function CraftArt({ kind, fg, accent, size }: { kind: CraftKind; fg: string; accent: string; size: number }) {
@@ -131,7 +132,7 @@ export function ProductSwatch({ name, photoUri, size = 46 }: ProductSwatchProps)
         source={{ uri: photoUri }}
         style={[
           styles.image,
-          { width: size, height: size, borderRadius: Math.round(size * 0.28) },
+          { width: size, height: size, borderRadius: SIZES.radius },
         ]}
       />
     );
@@ -144,7 +145,7 @@ export function ProductSwatch({ name, photoUri, size = 46 }: ProductSwatchProps)
         {
           width: size,
           height: size,
-          borderRadius: Math.round(size * 0.28),
+          borderRadius: SIZES.radius,
           backgroundColor: craft.bg,
         },
         photoUri === SAMPLE_PRODUCT_PHOTO_URI && {

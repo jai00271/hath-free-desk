@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Linking,
   Modal,
   Platform,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import QRCode from 'react-native-qrcode-svg';
+import { STR } from '../copy/strings';
 import {
   buildUpiUri,
   buildWhatsAppBillMessage,
@@ -21,11 +23,21 @@ import {
   formatRupeesDecimal,
   sanitizeIndianPhone,
 } from '../core/billing';
+import { DEFAULT_UPI_ID } from '../core/seed';
 import type { ActiveBill } from '../core/types';
 import { Icon } from './Icons';
 import { ProductSwatch } from './ProductSwatch';
 import { TranscriptBox } from './TranscriptBox';
-import { COLORS, SHADOWS, SIZES, TYPE } from './theme';
+import { COLORS, FONT, SIZES, TYPE } from './theme';
+import { useFlip } from './useFlip';
+import {
+  isFullyPaid,
+  money,
+  payChoice,
+  quickFixLine,
+  shortItemName,
+  type PayChoice,
+} from './view';
 
 interface BillSheetProps {
   visible: boolean;
@@ -36,6 +48,8 @@ interface BillSheetProps {
   visibleWordLimit: number | null;
   sheetToast: string | null;
   stockShortages: Record<string, number>;
+  /** True when this confirmed bill could not be handed to WhatsApp. */
+  sendFailed: boolean;
   onClose: () => void;
   onVoiceUndoMicPress: () => void;
   onQuickVoiceCommand: (commandText: string) => void;
@@ -45,6 +59,8 @@ interface BillSheetProps {
   onSetPaymentMode: (mode: 'paid' | 'baaki' | 'custom', paidPaise?: number) => void;
   onUpdatePhone: (phone: string) => void;
   onUpdateCustomerName: (name: string) => void;
+  onEditUpi: () => void;
+  onSendResult: (billId: string, opened: boolean) => void;
   onConfirmBill: () => ActiveBill | null;
 }
 
@@ -57,6 +73,7 @@ export function BillSheet({
   visibleWordLimit,
   sheetToast,
   stockShortages,
+  sendFailed,
   onClose,
   onVoiceUndoMicPress,
   onQuickVoiceCommand,
@@ -66,25 +83,25 @@ export function BillSheet({
   onSetPaymentMode,
   onUpdatePhone,
   onUpdateCustomerName,
+  onEditUpi,
+  onSendResult,
   onConfirmBill,
 }: BillSheetProps) {
   const [paidInput, setPaidInput] = useState('0.00');
+  const [partOpen, setPartOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(false);
   const [customerDraft, setCustomerDraft] = useState('');
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
-  const [whatsAppPreview, setWhatsAppPreview] = useState<{
-    message: string;
-    url: string;
-    note: string;
-  } | null>(null);
   const isEditingPaidRef = useRef(false);
   const lastBillIdRef = useRef<string | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [stripFlap] = useFlip(`${bill?.billId}:${bill?.confirmed}`);
 
   useEffect(() => {
     if (!bill) {
-      setWhatsAppPreview(null);
       setCopyNotice(null);
       setEditingCustomer(false);
+      setPartOpen(false);
       lastBillIdRef.current = null;
       return;
     }
@@ -92,7 +109,9 @@ export function BillSheet({
     if (billChanged) {
       lastBillIdRef.current = bill.billId;
       isEditingPaidRef.current = false;
+      setCopyNotice(null);
       setEditingCustomer(false);
+      setPartOpen(false);
       setCustomerDraft(bill.customerName);
       setPaidInput(formatRupeesDecimal(bill.paidPaise));
       return;
@@ -103,15 +122,24 @@ export function BillSheet({
     }
   }, [bill?.billId, bill?.paidPaise]);
 
+  // The sent message sits at the top, so show it as soon as the bill locks.
+  useEffect(() => {
+    if (bill?.confirmed) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [bill?.confirmed]);
+
   if (!bill) return null;
 
   const upiUri = buildUpiUri(upiId, bill.baakiPaise);
   const canConfirm = bill.totalPaise > 0;
-  const isPaidFull = bill.totalPaise > 0 && bill.baakiPaise === 0;
+  const fullyPaid = isFullyPaid(bill);
+  const choice = payChoice(bill.totalPaise, bill.paidPaise, partOpen);
+  const quickFix = quickFixLine(bill.items);
+  const upiMissing = upiId.trim() === DEFAULT_UPI_ID;
+  const message = buildWhatsAppBillMessage(bill, upiId);
 
   const handleCopyUpi = async () => {
     await Clipboard.setStringAsync(upiUri);
-    setCopyNotice('UPI payment link copied');
+    setCopyNotice(STR.sheet.upiCopied);
   };
 
   const handleCustomPaidChange = (raw: string) => {
@@ -122,621 +150,570 @@ export function BillSheet({
     onSetPaymentMode('custom', paise);
   };
 
+  const handleChoosePayment = (next: PayChoice) => {
+    isEditingPaidRef.current = false;
+    setPartOpen(next === 'part');
+    if (next === 'part') {
+      onSetPaymentMode('custom', bill.paidPaise);
+    } else {
+      onSetPaymentMode(next);
+    }
+  };
+
   const handleConfirmAndWhatsApp = async () => {
     if (!canConfirm) return;
     const confirmed = onConfirmBill();
     const targetBill = confirmed ?? bill;
-    const message = buildWhatsAppBillMessage(targetBill, upiId);
-    const { url } = buildWhatsAppUrl(targetBill.phone, message);
+    const { url } = buildWhatsAppUrl(
+      targetBill.phone,
+      buildWhatsAppBillMessage(targetBill, upiId),
+    );
 
-    let note = 'Bill locked & stock updated. Opened WhatsApp.';
+    let opened = false;
     try {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
+      if (await Linking.canOpenURL(url)) {
         await Linking.openURL(url);
-      } else {
-        note = 'Bill locked & stock updated. Copy or share the WhatsApp bill below.';
+        opened = true;
       }
     } catch {
-      note = 'Bill locked & stock updated. Copy or share the WhatsApp bill below.';
+      opened = false;
     }
-
-    setWhatsAppPreview({ message, url, note });
+    onSendResult(targetBill.billId, opened);
   };
 
   const handleCopyWhatsAppMessage = async () => {
-    const msg =
-      whatsAppPreview?.message ?? buildWhatsAppBillMessage(bill, upiId);
-    await Clipboard.setStringAsync(msg);
-    setCopyNotice('WhatsApp bill copied');
+    await Clipboard.setStringAsync(message);
+    setCopyNotice(STR.sheet.billCopied);
   };
 
   const handleShareBill = async () => {
-    const msg =
-      whatsAppPreview?.message ?? buildWhatsAppBillMessage(bill, upiId);
     try {
-      await Share.share({ message: msg });
+      await Share.share({ message });
     } catch {
-      setCopyNotice('Share dismissed');
+      setCopyNotice(STR.sheet.shareClosed);
     }
   };
 
+  const saveCustomerName = () => {
+    onUpdateCustomerName(customerDraft.trim() || STR.sheet.walkIn);
+    setEditingCustomer(false);
+  };
+
   const activeToast = copyNotice || sheetToast;
+  const toast = activeToast ? (
+    <View style={styles.toast} accessibilityLiveRegion="polite">
+      <Text style={styles.toastText}>{activeToast}</Text>
+    </View>
+  ) : null;
+
+  const paymentSegments: Array<{ id: PayChoice; label: string }> = [
+    { id: 'paid', label: STR.sheet.allPaid },
+    { id: 'baaki', label: STR.sheet.allBaaki },
+    { id: 'part', label: STR.sheet.partPaid },
+  ];
+  const quickPay = [
+    { label: STR.sheet.half, paise: Math.round(bill.totalPaise / 2) },
+    { label: STR.sheet.plus100, paise: bill.paidPaise + 10000 },
+    { label: STR.sheet.plus200, paise: bill.paidPaise + 20000 },
+  ];
+
+  const upiCard = !canConfirm ? null :
+    bill.baakiPaise > 0 ? (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>{STR.sheet.upiTitle(money(bill.baakiPaise))}</Text>
+          <Text style={styles.cardHint}>{STR.sheet.anyUpiApp}</Text>
+        </View>
+        {upiMissing ? (
+          <View style={styles.upiWarning}>
+            <Icon name="alert" size={24} color={COLORS.warning} />
+            <Text style={styles.upiWarningText}>{STR.sheet.upiMissing}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onEditUpi}
+              style={({ pressed }) => [styles.upiAddButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.upiAddText}>{STR.sheet.upiAdd}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <View style={styles.qrBox}>
+          <QRCode value={upiUri} size={168} color={COLORS.ink} backgroundColor="#FFFFFF" />
+        </View>
+        <Text style={styles.upiIdText} selectable>
+          {upiId} · AnjaliCounter
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void handleCopyUpi()}
+          style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
+        >
+          <Icon name="copy" size={22} color={COLORS.ink} />
+          <Text style={styles.outlineText}>{STR.sheet.copyUpi}</Text>
+        </Pressable>
+      </View>
+    ) : (
+      <View style={styles.okBanner}>
+        <Icon name="check-circle" size={28} color={COLORS.signalGreen} />
+        <Text style={styles.okText}>{STR.sheet.fullyPaid}</Text>
+      </View>
+    );
+
+  const items = (
+    <View>
+      <View style={styles.itemsHeader}>
+        <Text style={styles.cardTitle} accessibilityRole="header">
+          {STR.sheet.items(bill.items.length)}
+        </Text>
+        <Text style={styles.itemsColumn}>{STR.sheet.rupees}</Text>
+      </View>
+      {bill.items.map((line) => {
+        const step = line.unit === 'kg' ? 0.5 : 1;
+        const shortage = stockShortages[line.id];
+        return (
+          <View key={line.id} style={styles.line}>
+            <View style={styles.lineTop}>
+              <ProductSwatch name={line.name} size={52} />
+              <View style={styles.lineInfo}>
+                <Text style={[styles.itemName, line.outOfStock && styles.struck]}>
+                  {line.name}
+                </Text>
+                <View style={styles.rateRow}>
+                  <Text style={styles.itemRate}>
+                    {formatQty(line.quantity, line.unit)} × {money(line.unitPricePaise)}
+                  </Text>
+                  {line.matchedViaMemory ? (
+                    <View style={styles.memoryChip}>
+                      <Icon name="sparkle" size={14} color={COLORS.memoryBlue} />
+                      <Text style={styles.memoryText}>{line.memoryPhrase}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                {line.outOfStock ? (
+                  <Text style={styles.oosTag}>{STR.sheet.outOfStock}</Text>
+                ) : shortage !== undefined && !bill.confirmed ? (
+                  <Text style={styles.shortage}>
+                    {STR.sheet.shortage(formatQty(shortage, line.unit))}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={[styles.lineTotal, line.outOfStock && styles.struck]}>
+                {money(line.lineTotalPaise)}
+              </Text>
+            </View>
+
+            {!bill.confirmed ? (
+              <View style={styles.lineControls}>
+                {!line.outOfStock ? (
+                  <View style={styles.stepper}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={STR.sheet.decrease(line.name)}
+                      onPress={() => onChangeLineQty(line.id, line.quantity - step)}
+                      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                    >
+                      <Icon name="minus" size={24} color={COLORS.ink} />
+                    </Pressable>
+                    <Text style={styles.stepValue}>{formatQty(line.quantity, line.unit)}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={STR.sheet.increase(line.name)}
+                      onPress={() => onChangeLineQty(line.id, line.quantity + step)}
+                      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                    >
+                      <Icon name="plus" size={24} color={COLORS.ink} />
+                    </Pressable>
+                  </View>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    line.outOfStock
+                      ? STR.sheet.restore(line.name)
+                      : STR.sheet.markOutOfStock(line.name)
+                  }
+                  onPress={() => onToggleOutOfStock(line.id)}
+                  style={({ pressed }) => [
+                    styles.stockButton,
+                    line.outOfStock && styles.stockButtonOn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {line.outOfStock ? (
+                    <Icon name="undo" size={20} color={COLORS.surface} />
+                  ) : null}
+                  <Text style={[styles.stockText, line.outOfStock && styles.stockTextOn]}>
+                    {line.outOfStock ? STR.sheet.restock : STR.sheet.outOfStock}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={STR.sheet.remove(line.name)}
+                  onPress={() => onRemoveLine(line.id)}
+                  style={({ pressed }) => [styles.trashButton, pressed && styles.pressed]}
+                >
+                  <Icon name="trash" size={24} color={COLORS.mutedText} />
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+
+  const phone = (
+    <View style={styles.card}>
+      <Text style={styles.phoneLabel}>{STR.sheet.phoneLabel}</Text>
+      <TextInput
+        value={bill.phone}
+        onChangeText={onUpdatePhone}
+        accessibilityLabel={STR.sheet.phoneLabel}
+        placeholder={STR.sheet.phonePlaceholder}
+        placeholderTextColor={COLORS.mutedText}
+        keyboardType="phone-pad"
+        style={styles.input}
+      />
+      {bill.phone.trim().length > 0 && !sanitizeIndianPhone(bill.phone) ? (
+        <Text style={styles.shortage}>{STR.sheet.phoneHint}</Text>
+      ) : null}
+    </View>
+  );
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={true}
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View style={styles.webShell}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Dismiss bill sheet"
+          accessibilityLabel={STR.sheet.dismiss}
           onPress={onClose}
           style={styles.scrimTop}
         />
 
-        <View style={styles.sheetRoot}>
-          {/* Sheet handle + Customer + Hero Total Header */}
-          <View style={styles.topBar}>
-            <View style={styles.dragHandle} />
-            <View style={styles.topRow}>
-              <View style={styles.topTitleWrap}>
-                {editingCustomer && !bill.confirmed ? (
-                  <View style={styles.customerEditRow}>
-                    <TextInput
-                      value={customerDraft}
-                      onChangeText={setCustomerDraft}
-                      placeholder="Customer name"
-                      placeholderTextColor={COLORS.inkMuted}
-                      autoFocus
-                      style={styles.customerEditInput}
-                      returnKeyType="done"
-                      onSubmitEditing={() => {
-                        const clean = customerDraft.trim() || 'Walk-in Customer';
-                        onUpdateCustomerName(clean);
-                        setEditingCustomer(false);
-                      }}
-                    />
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        const clean = customerDraft.trim() || 'Walk-in Customer';
-                        onUpdateCustomerName(clean);
-                        setEditingCustomer(false);
-                      }}
-                      style={styles.customerSaveBtn}
-                    >
-                      <Icon name="check" size={16} color="#FFFFFF" />
-                    </Pressable>
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
+          <View style={styles.header}>
+            <View style={styles.headerTitle}>
+              {editingCustomer && !bill.confirmed ? (
+                <View style={styles.nameEditRow}>
+                  <TextInput
+                    value={customerDraft}
+                    onChangeText={setCustomerDraft}
+                    accessibilityLabel={STR.sheet.namePlaceholder}
+                    placeholder={STR.sheet.namePlaceholder}
+                    placeholderTextColor={COLORS.mutedText}
+                    autoFocus
+                    style={[styles.input, styles.nameInput]}
+                    returnKeyType="done"
+                    onSubmitEditing={saveCustomerName}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={STR.sheet.saveName}
+                    onPress={saveCustomerName}
+                    style={({ pressed }) => [styles.nameSave, pressed && styles.pressed]}
+                  >
+                    <Icon name="check" size={24} color={COLORS.surface} />
+                  </Pressable>
+                </View>
+              ) : bill.confirmed ? (
+                <Text style={[styles.name, styles.nameLocked]} numberOfLines={1}>
+                  {bill.customerName}
+                </Text>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${bill.customerName}. ${STR.sheet.editName}`}
+                  onPress={() => {
+                    setCustomerDraft(bill.customerName);
+                    setEditingCustomer(true);
+                  }}
+                  style={({ pressed }) => [styles.nameButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.name} numberOfLines={1}>
+                    {bill.customerName}
+                  </Text>
+                  <Icon name="pencil" size={22} color={COLORS.mutedText} />
+                </Pressable>
+              )}
+              <View style={styles.statusRow}>
+                <View style={[styles.statusDot, bill.confirmed && styles.statusDotDone]} />
+                <Text style={styles.status}>
+                  {!bill.confirmed
+                    ? STR.sheet.draftStatus
+                    : sendFailed
+                      ? STR.sheet.lockedStatus
+                      : STR.sheet.sentStatus}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={STR.sheet.close}
+              onPress={onClose}
+              style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
+            >
+              <Icon name="close" size={30} color={COLORS.ink} />
+            </Pressable>
+          </View>
+
+          <View style={styles.strip}>
+            <Animated.View style={[styles.stripInner, stripFlap]}>
+              <View style={styles.stripLeft}>
+                {bill.confirmed ? (
+                  <View style={styles.stripLabelRow}>
+                    <Text style={styles.stripHindi}>
+                      {STR.board[sendFailed ? 'locked' : 'sent'].hi}
+                    </Text>
+                    <Text style={styles.stripLabel}>
+                      {STR.board[sendFailed ? 'locked' : 'sent'].latin}
+                    </Text>
                   </View>
                 ) : (
-                  <Pressable
-                    disabled={bill.confirmed}
-                    onPress={() => {
-                      setCustomerDraft(bill.customerName);
-                      setEditingCustomer(true);
-                    }}
-                  >
-                    <Text style={styles.sheetTitle} numberOfLines={1}>
-                      {bill.customerName}
-                    </Text>
-                  </Pressable>
+                  <Text style={styles.stripLabel}>{STR.sheet.total}</Text>
                 )}
-                <View style={styles.statusPillRow}>
-                  <View
-                    style={[
-                      styles.stateDot,
-                      bill.confirmed ? styles.stateDotDone : styles.stateDotDraft,
-                    ]}
-                  />
-                  <Text style={styles.sheetSub}>
-                    {bill.confirmed
-                      ? 'Confirmed · Stock updated once'
-                      : 'Verified draft · Tap name to edit'}
-                  </Text>
-                </View>
-              </View>
-
-              <View
-                style={[
-                  styles.heroAmountPill,
-                  isPaidFull ? styles.heroPaidPill : styles.heroBaakiPill,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.heroAmountText,
-                    isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
-                  ]}
-                >
-                  ₹{formatRupeesDecimal(bill.totalPaise)}
-                </Text>
-                <Text
-                  style={[
-                    styles.heroStatusText,
-                    isPaidFull ? styles.heroPaidText : styles.heroBaakiText,
-                  ]}
-                >
-                  {isPaidFull ? 'Paid' : `₹${formatRupeesDecimal(bill.baakiPaise)} Due`}
+                <Text style={styles.stripTotal} numberOfLines={1}>
+                  {money(bill.totalPaise)}
                 </Text>
               </View>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close bill sheet"
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.closeBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Icon name="close" size={20} color={COLORS.ink} />
-              </Pressable>
-            </View>
+              <View style={styles.stripRight}>
+                <Text style={[styles.tag, fullyPaid ? styles.tagPaid : styles.tagBaaki]}>
+                  {fullyPaid ? STR.sheet.paidTag : STR.sheet.baakiTag(money(bill.baakiPaise))}
+                </Text>
+                <Text style={styles.stripPaid}>
+                  {STR.sheet.paidAmount(money(bill.paidPaise))}
+                </Text>
+              </View>
+            </Animated.View>
           </View>
 
           <ScrollView
+            ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Compact filtered transcript always visible above items without burying the bill */}
-            <TranscriptBox
-              segments={bill.segments}
-              visibleWordLimit={visibleWordLimit}
-              isRecording={isRecording}
-              compact
-            />
-
-            {/* Sleek inline Voice Undo / Mic bar */}
-            <View style={styles.voiceBar}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Voice Undo microphone"
-                onPress={onVoiceUndoMicPress}
-                disabled={bill.confirmed}
-                style={({ pressed }) => [
-                  styles.inlineMicBtn,
-                  isRecording && styles.inlineMicLive,
-                  bill.confirmed && styles.disabledBtn,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Icon
-                  name={isRecording ? 'stop' : 'mic'}
-                  size={17}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.inlineMicText}>
-                  {isRecording ? `Stop (${recordingSeconds}s)` : 'Voice Fix'}
-                </Text>
-              </Pressable>
-
-              {!bill.confirmed ? (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Try voice correction: make it 1 patchwork bag"
-                    onPress={() =>
-                      onQuickVoiceCommand('Ruko, do nahi ek patchwork bag karo')
-                    }
-                    style={({ pressed }) => [
-                      styles.quickUndoBtn,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.quickUndoText}>Try: "1 bag"</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Discard draft bill by voice"
-                    onPress={() => onQuickVoiceCommand('Cancel karo')}
-                    style={({ pressed }) => [
-                      styles.quickCancelBtn,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.quickCancelText}>Discard</Text>
-                  </Pressable>
-                </>
-              ) : null}
-            </View>
-
-            {activeToast ? (
-              <View style={styles.toastBar}>
-                <Icon name="check-circle" size={16} color={COLORS.successDark} />
-                <Text style={styles.toastText}>{activeToast}</Text>
-              </View>
-            ) : null}
-
-            {/* Itemized rows (immediately visible above the fold on mobile!) */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Bill Items ({bill.items.length})</Text>
-              <View style={styles.groupedCard}>
-                {bill.items.map((line, idx) => {
-                  const step = line.unit === 'kg' ? 0.5 : 1;
-                  return (
-                    <View
-                      key={line.id}
-                      style={[
-                        styles.itemRow,
-                        idx > 0 && styles.rowDivider,
-                        line.outOfStock && styles.itemRowOos,
-                      ]}
-                    >
-                      <View style={styles.itemTopRow}>
-                        <ProductSwatch name={line.name} size={42} />
-                        <View style={styles.itemInfo}>
-                          <Text
-                            style={[
-                              styles.itemName,
-                              line.outOfStock && styles.strikethrough,
-                            ]}
-                          >
-                            {line.name}
-                          </Text>
-                          <Text style={styles.itemSub}>
-                            {formatQty(line.quantity, line.unit)} × ₹{formatRupeesDecimal(line.unitPricePaise)}
-                          </Text>
-                          {line.matchedViaMemory ? (
-                            <View style={styles.memoryChip}>
-                              <Icon name="sparkle" size={11} color={COLORS.successDark} />
-                              <Text style={styles.memoryChipText}>
-                                Nickname · "{line.memoryPhrase}"
-                              </Text>
-                            </View>
-                          ) : null}
-                          {stockShortages[line.id] !== undefined && !bill.confirmed ? (
-                            <View style={styles.shortageChip}>
-                              <Text style={styles.shortageText}>
-                                Only {formatQty(stockShortages[line.id], line.unit)} in stock
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-
-                        <Text
-                          style={[
-                            styles.lineAmount,
-                            line.outOfStock && styles.strikethrough,
-                          ]}
-                        >
-                          ₹{formatRupeesDecimal(line.lineTotalPaise)}
-                        </Text>
-                      </View>
-
-                      <View style={styles.itemControls}>
-                        <View style={styles.qtyGroup}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Decrease ${line.name}`}
-                            disabled={bill.confirmed || line.outOfStock}
-                            onPress={() => onChangeLineQty(line.id, line.quantity - step)}
-                            style={[
-                              styles.qtyBtn,
-                              (bill.confirmed || line.outOfStock) && styles.qtyBtnDisabled,
-                            ]}
-                          >
-                            <Icon name="minus" size={17} color={COLORS.ink} />
-                          </Pressable>
-                          <Text style={styles.qtyVal}>
-                            {formatQty(line.quantity, line.unit)}
-                          </Text>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Increase ${line.name}`}
-                            disabled={bill.confirmed || line.outOfStock}
-                            onPress={() => onChangeLineQty(line.id, line.quantity + step)}
-                            style={[
-                              styles.qtyBtn,
-                              (bill.confirmed || line.outOfStock) && styles.qtyBtnDisabled,
-                            ]}
-                          >
-                            <Icon name="plus" size={17} color={COLORS.ink} />
-                          </Pressable>
-                        </View>
-
-                        <View style={styles.rightItemActions}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Toggle out of stock for ${line.name}`}
-                            disabled={bill.confirmed}
-                            onPress={() => onToggleOutOfStock(line.id)}
-                            style={[
-                              styles.oosBtn,
-                              line.outOfStock && styles.oosBtnActive,
-                              bill.confirmed && styles.qtyBtnDisabled,
-                            ]}
-                          >
-                            <Icon
-                              name={line.outOfStock ? 'undo' : 'slash'}
-                              size={14}
-                              color={line.outOfStock ? '#FFFFFF' : COLORS.danger}
-                            />
-                            <Text
-                              style={[
-                                styles.oosText,
-                                line.outOfStock && styles.oosTextActive,
-                              ]}
-                            >
-                              {line.outOfStock ? 'Restore' : 'Out of Stock'}
-                            </Text>
-                          </Pressable>
-
-                          {!bill.confirmed ? (
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={`Remove ${line.name} from bill`}
-                              onPress={() => onRemoveLine(line.id)}
-                              style={({ pressed }) => [
-                                styles.removeLineBtn,
-                                pressed && styles.pressed,
-                              ]}
-                            >
-                              <Icon name="trash" size={16} color={COLORS.inkSecondary} />
-                            </Pressable>
-                          ) : null}
-                        </View>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Paid / Baaki split */}
-            <View style={styles.totalsCard}>
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Payment Split</Text>
-                <Text style={styles.totalValue}>₹{formatRupeesDecimal(bill.totalPaise)}</Text>
-              </View>
-
-              <View style={styles.segmentedTrack}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={bill.confirmed}
-                  onPress={() => onSetPaymentMode('paid')}
-                  style={[
-                    styles.segBtn,
-                    isPaidFull && styles.segBtnPaidActive,
-                    bill.confirmed && styles.qtyBtnDisabled,
-                  ]}
+            {bill.confirmed ? (
+              <>
+                <View
+                  style={[styles.okBanner, sendFailed && styles.failedBanner]}
+                  accessibilityLiveRegion="polite"
                 >
-                  <Text
-                    style={[
-                      styles.segBtnText,
-                      isPaidFull && styles.segBtnTextActive,
-                    ]}
-                  >
-                    All Paid
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={bill.confirmed}
-                  onPress={() => onSetPaymentMode('baaki')}
-                  style={[
-                    styles.segBtn,
-                    bill.paidPaise === 0 && bill.totalPaise > 0 && styles.segBtnBaakiActive,
-                    bill.confirmed && styles.qtyBtnDisabled,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segBtnText,
-                      bill.paidPaise === 0 && bill.totalPaise > 0 && styles.segBtnTextActive,
-                    ]}
-                  >
-                    All Due (Baaki)
-                  </Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.paidInputRow}>
-                <Text style={styles.paidInputLabel}>Paid now</Text>
-                <View style={styles.rupeeInputBox}>
-                  <Text style={styles.rupeePrefix}>₹</Text>
-                  <TextInput
-                    value={paidInput}
-                    onChangeText={handleCustomPaidChange}
-                    onFocus={() => {
-                      isEditingPaidRef.current = true;
-                    }}
-                    onBlur={() => {
-                      isEditingPaidRef.current = false;
-                      setPaidInput(formatRupeesDecimal(bill.paidPaise));
-                    }}
-                    editable={!bill.confirmed}
-                    keyboardType="decimal-pad"
-                    style={styles.paidInput}
+                  <Icon
+                    name={sendFailed ? 'alert' : 'check-circle'}
+                    size={28}
+                    color={sendFailed ? COLORS.warning : COLORS.signalGreen}
                   />
-                </View>
-              </View>
-
-              {!bill.confirmed && bill.totalPaise > 0 ? (
-                <View style={styles.quickPayRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      onSetPaymentMode('custom', Math.round(bill.totalPaise / 2))
-                    }
-                    style={styles.quickPayChip}
-                  >
-                    <Text style={styles.quickPayText}>Half (50%)</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      onSetPaymentMode('custom', bill.paidPaise + 10000)
-                    }
-                    style={styles.quickPayChip}
-                  >
-                    <Text style={styles.quickPayText}>+₹100</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      onSetPaymentMode('custom', bill.paidPaise + 20000)
-                    }
-                    style={styles.quickPayChip}
-                  >
-                    <Text style={styles.quickPayText}>+₹200</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-
-              <View style={styles.splitSummaryRow}>
-                <View style={styles.summaryPillPaid}>
-                  <Text style={styles.paidSummary}>
-                    Paid ₹{formatRupeesDecimal(bill.paidPaise)}
+                  <Text style={[styles.okText, sendFailed && styles.failedText]}>
+                    {sendFailed ? STR.sheet.sendFailed : STR.sheet.sentTo(bill.customerName)}
                   </Text>
                 </View>
-                <View style={styles.summaryPillBaaki}>
-                  <Text style={styles.baakiSummary}>
-                    Due (Baaki) ₹{formatRupeesDecimal(bill.baakiPaise)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Offline UPI QR (PhonePe / GPay style counter standee, hidden when baaki is 0) */}
-            {bill.baakiPaise > 0 ? (
-              <View style={styles.qrCard}>
-                <View style={styles.qrHeader}>
-                  <Text style={styles.qrTitle}>Offline UPI QR · ₹0 fee</Text>
-                  <View style={styles.qrAmountBadge}>
-                    <Text style={styles.qrAmountText}>
-                      ₹{formatRupeesDecimal(bill.baakiPaise)}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.upiAppsRow}>
-                  {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
-                    <View key={app} style={styles.upiAppPill}>
-                      <Text style={styles.upiAppText}>{app}</Text>
-                    </View>
-                  ))}
-                </View>
-                <View style={styles.qrInner}>
-                  <QRCode
-                    value={upiUri}
-                    size={168}
-                    color={COLORS.ink}
-                    backgroundColor="#FFFFFF"
-                  />
-                </View>
-                <Text style={styles.upiUriText} selectable>
-                  {upiId} · AnjaliCounter
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Copy UPI payment link"
-                  onPress={() => void handleCopyUpi()}
-                  style={({ pressed }) => [
-                    styles.copyUpiBtn,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Icon name="copy" size={17} color={COLORS.primary} />
-                  <Text style={styles.copyUpiText}>Copy UPI Link</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.paidDoneBox}>
-                <Icon name="check-circle" size={20} color={COLORS.successDark} />
-                <Text style={styles.paidDoneText}>
-                  Fully paid — UPI QR hidden.
-                </Text>
-              </View>
-            )}
-
-            {/* Optional customer phone (never seeded) */}
-            <View style={styles.phoneCard}>
-              <Text style={styles.phoneLabel}>
-                Customer WhatsApp Number (optional)
-              </Text>
-              <TextInput
-                value={bill.phone}
-                onChangeText={onUpdatePhone}
-                placeholder="Blank opens WhatsApp contact picker"
-                placeholderTextColor={COLORS.inkMuted}
-                keyboardType="phone-pad"
-                style={styles.phoneInput}
-              />
-              {bill.phone.trim().length > 0 && !sanitizeIndianPhone(bill.phone) ? (
-                <Text style={styles.phoneHint}>
-                  Enter a 10-digit Indian mobile number (or leave blank to pick in WhatsApp).
-                </Text>
-              ) : null}
-            </View>
-
-            {/* Inline WhatsApp Preview + Copy/Share fallback */}
-            {whatsAppPreview ? (
-              <View style={styles.previewCard}>
-                <Text style={styles.previewNote}>{whatsAppPreview.note}</Text>
                 <View style={styles.whatsappBubble}>
-                  <Text style={styles.previewMessage} selectable>
-                    {whatsAppPreview.message}
+                  <Text style={styles.whatsappText} selectable>
+                    {message}
                   </Text>
                 </View>
-                <View style={styles.previewActions}>
+                <View style={styles.buttonRow}>
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => void handleCopyWhatsAppMessage()}
                     style={({ pressed }) => [
-                      styles.previewActionBtn,
+                      styles.outlineButton,
+                      styles.rowButton,
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Icon name="copy" size={17} color={COLORS.ink} />
-                    <Text style={styles.previewActionText}>Copy Bill</Text>
+                    <Icon name="copy" size={22} color={COLORS.ink} />
+                    <Text style={styles.outlineText}>{STR.sheet.copyBill}</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => void handleShareBill()}
                     style={({ pressed }) => [
-                      styles.previewActionBtn,
+                      styles.outlineButton,
+                      styles.rowButton,
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Icon name="share" size={17} color={COLORS.ink} />
-                    <Text style={styles.previewActionText}>Share Sheet</Text>
+                    <Icon name="share" size={22} color={COLORS.ink} />
+                    <Text style={styles.outlineText}>{STR.sheet.share}</Text>
                   </Pressable>
                 </View>
-              </View>
-            ) : null}
+                {toast}
+                {upiCard}
+                {items}
+                {phone}
+              </>
+            ) : (
+              <>
+                {/* Proof pairing: the transcript that produced this total sits right under it. */}
+                <TranscriptBox
+                  segments={bill.segments}
+                  visibleWordLimit={visibleWordLimit}
+                  isRecording={isRecording}
+                  compact
+                />
+
+                <View style={styles.buttonRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={onVoiceUndoMicPress}
+                    style={({ pressed }) => [
+                      styles.voiceButton,
+                      isRecording && styles.voiceButtonLive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Icon name={isRecording ? 'stop' : 'mic'} size={24} color={COLORS.surface} />
+                    <Text style={styles.voiceText}>
+                      {isRecording
+                        ? STR.sheet.stopVoice(recordingSeconds)
+                        : STR.sheet.changeByVoice}
+                    </Text>
+                  </Pressable>
+                  {quickFix ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => onChangeLineQty(quickFix.id, 1)}
+                      style={({ pressed }) => [
+                        styles.outlineButton,
+                        styles.quickFixButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.outlineText, styles.centered]}>
+                        {STR.sheet.onlyOne(shortItemName(quickFix.name))}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={STR.sheet.cancelBill}
+                    onPress={() => onQuickVoiceCommand('Cancel karo')}
+                    style={({ pressed }) => [
+                      styles.outlineButton,
+                      styles.cancelButton,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.cancelText}>{STR.sheet.cancel}</Text>
+                  </Pressable>
+                </View>
+
+                {toast}
+                {items}
+
+                {bill.totalPaise > 0 ? (
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>{STR.sheet.payTitle}</Text>
+                    <View style={styles.segments}>
+                      {paymentSegments.map((segment) => {
+                        const selected = choice === segment.id;
+                        return (
+                          <Pressable
+                            key={segment.id}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            aria-pressed={selected}
+                            onPress={() => handleChoosePayment(segment.id)}
+                            style={[
+                              styles.segment,
+                              segment.id !== 'paid' && styles.segmentDivider,
+                              selected && segmentSelected[segment.id],
+                            ]}
+                          >
+                            <Text
+                              style={[styles.segmentText, selected && styles.segmentTextSelected]}
+                              numberOfLines={1}
+                            >
+                              {segment.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {choice === 'part' ? (
+                      <>
+                        <View style={styles.paidRow}>
+                          <Text style={styles.phoneLabel}>{STR.sheet.paidNow}</Text>
+                          <View style={styles.rupeeBox}>
+                            <Text style={styles.rupeePrefix}>₹</Text>
+                            <TextInput
+                              value={paidInput}
+                              onChangeText={handleCustomPaidChange}
+                              accessibilityLabel={STR.sheet.paidNow}
+                              onFocus={() => {
+                                isEditingPaidRef.current = true;
+                                setPartOpen(true);
+                              }}
+                              onBlur={() => {
+                                isEditingPaidRef.current = false;
+                                setPaidInput(formatRupeesDecimal(bill.paidPaise));
+                              }}
+                              keyboardType="decimal-pad"
+                              style={styles.paidInput}
+                            />
+                          </View>
+                        </View>
+                        <View style={styles.buttonRow}>
+                          {quickPay.map((quick) => (
+                            <Pressable
+                              key={quick.label}
+                              accessibilityRole="button"
+                              onPress={() => {
+                                setPartOpen(true);
+                                onSetPaymentMode('custom', quick.paise);
+                              }}
+                              style={({ pressed }) => [
+                                styles.outlineButton,
+                                styles.rowButton,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Text style={styles.outlineText}>{quick.label}</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {upiCard}
+                {phone}
+              </>
+            )}
           </ScrollView>
 
-          {/* Sticky Bottom Checkout Footer (always 1 tap away!) */}
-          <View style={styles.stickyFooter}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Confirm and send bill on WhatsApp"
-              disabled={!canConfirm}
-              onPress={() => void handleConfirmAndWhatsApp()}
-              style={({ pressed }) => [
-                styles.confirmBtn,
-                !canConfirm && styles.disabledBtn,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name="whatsapp" size={23} color="#FFFFFF" />
-              <View style={styles.confirmTextWrap}>
-                <Text style={styles.confirmBtnText}>
-                  {bill.confirmed
-                    ? 'Confirmed · Send Again on WhatsApp'
-                    : `Send Free WhatsApp Bill · ₹${formatRupeesDecimal(bill.totalPaise)}`}
-                </Text>
-                <Text style={styles.confirmSubText}>
-                  Updates stock once · Your own number (₹0 API fee)
-                </Text>
-              </View>
-            </Pressable>
+          <View style={styles.footer}>
+            {canConfirm ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleConfirmAndWhatsApp()}
+                style={({ pressed }) => [
+                  styles.confirmButton,
+                  bill.confirmed && styles.resendButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.confirmIcon}>
+                  <Icon name="whatsapp" size={28} color={COLORS.ink} />
+                </View>
+                <View style={styles.confirmCopy}>
+                  <Text style={styles.confirmTitle}>
+                    {bill.confirmed
+                      ? STR.sheet.resend
+                      : STR.sheet.confirm(money(bill.totalPaise))}
+                  </Text>
+                  <Text style={styles.confirmSub}>
+                    {bill.confirmed ? STR.sheet.resendSub : STR.sheet.confirmSub}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : (
+              <Text style={styles.footerNote}>{STR.sheet.nothingToSend}</Text>
+            )}
           </View>
         </View>
       </View>
@@ -747,712 +724,635 @@ export function BillSheet({
 const styles = StyleSheet.create({
   webShell: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    backgroundColor: 'rgba(10, 10, 12, 0.48)',
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
   scrimTop: {
     width: '100%',
-    height: 36,
+    height: SIZES.minTarget,
   },
-  sheetRoot: {
+  sheet: {
     flex: 1,
     width: '100%',
     maxWidth: Platform.OS === 'web' ? 440 : undefined,
-    backgroundColor: COLORS.bg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: SIZES.radiusLg,
+    borderTopRightRadius: SIZES.radiusLg,
     overflow: 'hidden',
   },
-  topBar: {
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.hairline,
-    paddingHorizontal: SIZES.padMd,
-    paddingTop: 8,
-    paddingBottom: 11,
-    gap: 6,
-  },
-  dragHandle: {
+  handle: {
     alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
+    width: 44,
+    height: 5,
+    borderRadius: 3,
     backgroundColor: COLORS.hairlineStrong,
+    marginTop: 8,
   },
-  topRow: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
+    paddingLeft: 16,
+    paddingRight: 6,
+    paddingBottom: 6,
+  },
+  headerTitle: {
+    flex: 1,
+    minWidth: 0,
+  },
+  nameButton: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    minHeight: SIZES.minTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingRight: 8,
+  },
+  name: {
+    ...FONT.bold,
+    flexShrink: 1,
+    fontSize: 27,
+    color: COLORS.ink,
+  },
+  nameLocked: {
+    lineHeight: SIZES.minTarget,
+  },
+  nameEditRow: {
+    flexDirection: 'row',
+    gap: SIZES.padSm,
+  },
+  nameInput: {
+    flex: 1,
+    minWidth: 0,
+  },
+  nameSave: {
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
+    borderRadius: SIZES.radius,
+    backgroundColor: COLORS.boardBlack,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  statusDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: COLORS.mutedText,
+  },
+  statusDotDone: {
+    backgroundColor: COLORS.signalGreen,
+  },
+  status: {
+    ...FONT.regular,
+    flexShrink: 1,
+    fontSize: 17,
+    color: COLORS.mutedText,
+  },
+  closeButton: {
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  strip: {
+    marginHorizontal: SIZES.padMd,
+    backgroundColor: COLORS.boardYellow,
+    borderWidth: SIZES.boardEdge,
+    borderColor: COLORS.boardBlack,
+    borderRadius: SIZES.radius,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    overflow: 'hidden',
+  },
+  stripInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  stripLeft: {
+    flexShrink: 1,
+  },
+  stripLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  topTitleWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  sheetTitle: {
-    fontSize: 21,
-    fontWeight: '800',
+  stripHindi: {
+    ...FONT.hindi,
+    fontSize: 18,
+    lineHeight: 26,
     color: COLORS.ink,
   },
-  customerEditRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  stripLabel: {
+    ...FONT.wide,
+    fontSize: TYPE.label,
+    letterSpacing: 1.4,
+    color: COLORS.ink,
+  },
+  stripTotal: {
+    ...FONT.heavy,
+    fontSize: TYPE.figureLarge,
+    lineHeight: 54,
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  stripRight: {
+    marginLeft: 'auto',
+    alignItems: 'flex-end',
     gap: 6,
   },
-  customerEditInput: {
-    flex: 1,
-    minHeight: 38,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  customerSaveBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statusPillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  stateDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  stateDotDraft: {
-    backgroundColor: COLORS.primary,
-  },
-  stateDotDone: {
-    backgroundColor: COLORS.success,
-  },
-  sheetSub: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.inkSecondary,
-  },
-  heroAmountPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 12,
-    alignItems: 'flex-end',
-  },
-  heroPaidPill: {
-    backgroundColor: COLORS.successSoft,
-  },
-  heroBaakiPill: {
-    backgroundColor: COLORS.dangerSoft,
-  },
-  heroAmountText: {
+  stripPaid: {
+    ...FONT.semi,
     fontSize: 17,
-    fontWeight: '800',
+    color: COLORS.ink,
     fontVariant: ['tabular-nums'],
   },
-  heroStatusText: {
-    fontSize: 11,
-    fontWeight: '700',
+  tag: {
+    ...FONT.wide,
+    fontSize: 17,
+    letterSpacing: 1.2,
+    color: COLORS.surface,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 3,
+    overflow: 'hidden',
     fontVariant: ['tabular-nums'],
   },
-  heroPaidText: {
-    color: COLORS.successDark,
+  tagBaaki: {
+    backgroundColor: COLORS.signalRed,
   },
-  heroBaakiText: {
-    color: COLORS.danger,
-  },
-  closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.bg,
-    justifyContent: 'center',
-    alignItems: 'center',
+  tagPaid: {
+    backgroundColor: COLORS.signalGreen,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     padding: SIZES.padMd,
-    gap: 11,
-    paddingBottom: 22,
+    gap: SIZES.padMd,
+    paddingBottom: 20,
   },
-  voiceBar: {
+  buttonRow: {
     flexDirection: 'row',
-    gap: 7,
+    gap: SIZES.padSm,
   },
-  inlineMicBtn: {
-    flex: 1.2,
-    minHeight: 46,
-    backgroundColor: COLORS.primary,
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 12,
+  rowButton: {
+    flex: 1,
+  },
+  outlineButton: {
+    minHeight: SIZES.minTarget,
+    borderRadius: SIZES.radius,
+    borderWidth: 2,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+  },
+  outlineText: {
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+  },
+  voiceButton: {
+    flex: 1.5,
+    minHeight: SIZES.minTarget,
+    borderRadius: SIZES.radius,
+    backgroundColor: COLORS.boardBlack,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 8,
   },
-  inlineMicLive: {
-    backgroundColor: COLORS.danger,
+  voiceButtonLive: {
+    backgroundColor: COLORS.signalRed,
   },
-  inlineMicText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
+  voiceText: {
+    ...FONT.bold,
+    flexShrink: 1,
+    fontSize: TYPE.body,
+    textAlign: 'center',
+    color: COLORS.surface,
+    fontVariant: ['tabular-nums'],
   },
-  quickUndoBtn: {
-    minHeight: 46,
-    paddingHorizontal: 12,
-    backgroundColor: COLORS.surface,
+  centered: {
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  quickFixButton: {
+    flex: 1.2,
+  },
+  cancelButton: {
+    marginLeft: SIZES.padSm,
+  },
+  cancelText: {
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.signalRed,
+  },
+  toast: {
+    backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
-    borderColor: COLORS.hairlineStrong,
-    borderRadius: SIZES.radiusPill,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickUndoText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  quickCancelBtn: {
-    minHeight: 46,
+    borderColor: COLORS.hairline,
+    borderRadius: SIZES.radius,
     paddingHorizontal: 12,
-    backgroundColor: COLORS.dangerSoft,
-    borderRadius: SIZES.radiusPill,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickCancelText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.danger,
-  },
-  toastBar: {
-    backgroundColor: COLORS.successSoft,
-    borderWidth: 1,
-    borderColor: COLORS.successBorder,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    paddingVertical: 10,
   },
   toastText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.successDark,
-  },
-  section: {
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...FONT.semi,
+    fontSize: TYPE.body,
     color: COLORS.ink,
+  },
+  itemsHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     paddingHorizontal: 2,
+    paddingBottom: 6,
   },
-  groupedCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: SIZES.radius,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    overflow: 'hidden',
-    ...SHADOWS.card,
+  itemsColumn: {
+    ...FONT.wide,
+    fontSize: TYPE.label,
+    letterSpacing: 1,
+    color: COLORS.mutedText,
   },
-  rowDivider: {
+  line: {
     borderTopWidth: 1,
     borderTopColor: COLORS.hairline,
-  },
-  itemRow: {
-    padding: 12,
+    paddingVertical: 12,
     gap: 10,
   },
-  itemRowOos: {
-    backgroundColor: '#FFF7F7',
-  },
-  itemTopRow: {
+  lineTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  itemInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  itemName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  itemSub: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.inkSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  strikethrough: {
-    textDecorationLine: 'line-through',
-    color: COLORS.inkMuted,
-  },
-  memoryChip: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.successSoft,
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginTop: 2,
-  },
-  memoryChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.successDark,
-  },
-  shortageChip: {
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.warningSoft,
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginTop: 2,
-  },
-  shortageText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.warning,
-  },
-  rightItemActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  removeLineBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  phoneHint: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.warning,
-  },
-  lineAmount: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  itemControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  qtyGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.bg,
-    borderRadius: SIZES.radiusPill,
-    padding: 3,
-    gap: 4,
-  },
-  qtyBtn: {
-    width: 42,
-    height: 42,
-    backgroundColor: COLORS.surface,
-    borderRadius: 21,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...SHADOWS.card,
-  },
-  qtyBtnDisabled: {
-    opacity: 0.45,
-  },
-  qtyVal: {
-    minWidth: 40,
-    textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  oosBtn: {
-    minHeight: 44,
-    paddingHorizontal: 13,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: COLORS.dangerSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  oosBtnActive: {
-    backgroundColor: COLORS.danger,
-  },
-  oosText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.danger,
-  },
-  oosTextActive: {
-    color: '#FFFFFF',
-  },
-  totalsCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: SIZES.radius,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    padding: 14,
-    gap: 11,
-    ...SHADOWS.card,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  totalLabel: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  totalValue: {
-    fontSize: TYPE.amount,
-    fontWeight: '800',
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  segmentedTrack: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.surfaceTrack,
-    borderRadius: SIZES.radiusPill,
-    padding: 4,
-    gap: 4,
-  },
-  segBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: SIZES.radiusPill,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  segBtnPaidActive: {
-    backgroundColor: COLORS.success,
-  },
-  segBtnBaakiActive: {
-    backgroundColor: COLORS.danger,
-  },
-  segBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  segBtnTextActive: {
-    color: '#FFFFFF',
-  },
-  paidInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 12,
   },
-  paidInputLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-    flexShrink: 0,
-  },
-  rupeeInputBox: {
+  lineInfo: {
     flex: 1,
-    minHeight: 46,
+    minWidth: 0,
+  },
+  itemName: {
+    ...FONT.bold,
+    fontSize: TYPE.title,
+    lineHeight: 26,
+    color: COLORS.ink,
+  },
+  rateRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 8,
+  },
+  itemRate: {
+    ...FONT.regular,
+    fontSize: 18,
+    color: COLORS.mutedText,
+    fontVariant: ['tabular-nums'],
+  },
+  memoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.memoryBlueSoft,
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  memoryText: {
+    ...FONT.semi,
+    fontSize: TYPE.label,
+    color: COLORS.memoryBlue,
+  },
+  shortage: {
+    ...FONT.semi,
+    fontSize: TYPE.label,
+    color: COLORS.warning,
+  },
+  oosTag: {
+    ...FONT.semi,
+    fontSize: TYPE.label,
+    color: COLORS.mutedText,
+  },
+  struck: {
+    textDecorationLine: 'line-through',
+    color: COLORS.mutedText,
+  },
+  lineTotal: {
+    ...FONT.heavy,
+    fontSize: TYPE.amount,
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  lineControls: {
+    flexDirection: 'row',
+    gap: SIZES.padSm,
+  },
+  stepper: {
+    flexDirection: 'row',
+    height: SIZES.minTarget + 4,
+    borderWidth: 2,
+    borderColor: COLORS.hairline,
+    borderRadius: SIZES.radius,
+  },
+  stepButton: {
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepValue: {
+    ...FONT.bold,
+    minWidth: 50,
+    paddingHorizontal: 4,
+    height: SIZES.minTarget,
+    lineHeight: SIZES.minTarget,
+    textAlign: 'center',
+    borderLeftWidth: 2,
+    borderRightWidth: 2,
+    borderColor: COLORS.hairline,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  stockButton: {
+    flex: 1,
+    minHeight: SIZES.minTarget,
+    borderWidth: 2,
+    borderColor: COLORS.hairline,
+    borderRadius: SIZES.radius,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  stockButtonOn: {
+    backgroundColor: COLORS.boardBlack,
+    borderColor: COLORS.boardBlack,
+  },
+  stockText: {
+    ...FONT.semi,
+    flexShrink: 1,
+    fontSize: 18,
+    textAlign: 'center',
+    color: COLORS.mutedText,
+  },
+  stockTextOn: {
+    color: COLORS.surface,
+  },
+  trashButton: {
+    marginLeft: 'auto',
+    width: SIZES.minTarget + 4,
+    minHeight: SIZES.minTarget,
+    borderWidth: 2,
+    borderColor: COLORS.hairline,
+    borderRadius: SIZES.radius,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  card: {
     borderWidth: 1,
-    borderColor: COLORS.hairlineStrong,
-    borderRadius: SIZES.radiusSm,
-    paddingHorizontal: 12,
-    backgroundColor: COLORS.bg,
+    borderColor: COLORS.hairline,
+    borderRadius: SIZES.radius,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    columnGap: 8,
+  },
+  cardTitle: {
+    ...FONT.bold,
+    fontSize: 21,
+    color: COLORS.ink,
+  },
+  cardHint: {
+    ...FONT.regular,
+    fontSize: TYPE.label,
+    color: COLORS.mutedText,
+  },
+  segments: {
+    flexDirection: 'row',
+    borderWidth: 2,
+    borderColor: COLORS.boardBlack,
+    borderRadius: SIZES.radius,
+    overflow: 'hidden',
+  },
+  segment: {
+    flex: 1,
+    minHeight: SIZES.minTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  segmentDivider: {
+    borderLeftWidth: 2,
+    borderLeftColor: COLORS.boardBlack,
+  },
+  segmentText: {
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+  },
+  segmentTextSelected: {
+    color: COLORS.surface,
+  },
+  paidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  rupeeBox: {
+    flex: 1,
+    minHeight: SIZES.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    borderWidth: 2,
+    borderColor: COLORS.boardBlack,
+    borderRadius: SIZES.radius,
+    paddingLeft: 12,
   },
   rupeePrefix: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: COLORS.inkSecondary,
+    ...FONT.bold,
+    fontSize: TYPE.title,
+    color: COLORS.mutedText,
   },
   paidInput: {
+    ...FONT.bold,
     flex: 1,
-    fontSize: 19,
-    fontWeight: '700',
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-    paddingVertical: 6,
-  },
-  quickPayRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  quickPayChip: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1,
-    borderColor: COLORS.hairlineStrong,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickPayText: {
-    fontSize: 13,
-    fontWeight: '700',
+    minWidth: 0,
+    minHeight: SIZES.minTarget,
+    fontSize: TYPE.title,
     color: COLORS.ink,
     fontVariant: ['tabular-nums'],
   },
-  upiAppsRow: {
-    flexDirection: 'row',
-    gap: 6,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
-  upiAppPill: {
-    backgroundColor: COLORS.bg,
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  upiAppText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  splitSummaryRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  summaryPillPaid: {
-    flex: 1,
-    backgroundColor: COLORS.successSoft,
-    borderRadius: SIZES.radiusSm,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  summaryPillBaaki: {
-    flex: 1,
-    backgroundColor: COLORS.dangerSoft,
-    borderRadius: SIZES.radiusSm,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  paidSummary: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: COLORS.successDark,
-    fontVariant: ['tabular-nums'],
-  },
-  baakiSummary: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: COLORS.danger,
-    fontVariant: ['tabular-nums'],
-  },
-  qrCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: SIZES.radius,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    padding: 15,
-    alignItems: 'center',
-    gap: 11,
-    ...SHADOWS.card,
-  },
-  qrHeader: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  qrTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.ink,
-  },
-  qrAmountBadge: {
-    backgroundColor: COLORS.dangerSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: SIZES.radiusPill,
-  },
-  qrAmountText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: COLORS.danger,
-    fontVariant: ['tabular-nums'],
-  },
-  qrInner: {
-    padding: 14,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-  },
-  upiUriText: {
-    fontSize: 14,
-    color: COLORS.inkSecondary,
-    fontWeight: '600',
-  },
-  copyUpiBtn: {
-    alignSelf: 'stretch',
-    minHeight: 48,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: COLORS.primarySoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  copyUpiText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  paidDoneBox: {
-    backgroundColor: COLORS.successSoft,
-    borderRadius: SIZES.radius,
-    padding: 13,
+  upiWarning: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  paidDoneText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.successDark,
-  },
-  phoneCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.warningSoft,
+    borderWidth: 1.5,
+    borderColor: COLORS.warningBorder,
     borderRadius: SIZES.radius,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    padding: 13,
-    gap: 7,
-    ...SHADOWS.card,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
-  phoneLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
+  upiWarningText: {
+    ...FONT.semi,
+    flex: 1,
+    fontSize: 18,
+    color: COLORS.warning,
   },
-  phoneInput: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: COLORS.hairlineStrong,
-    borderRadius: SIZES.radiusSm,
+  upiAddButton: {
+    minHeight: SIZES.minTarget,
+    justifyContent: 'center',
     paddingHorizontal: 12,
-    fontSize: 17,
-    color: COLORS.ink,
-    backgroundColor: COLORS.bg,
-  },
-  previewCard: {
-    backgroundColor: COLORS.surface,
+    borderWidth: 2.5,
+    borderColor: COLORS.boardBlack,
     borderRadius: SIZES.radius,
+  },
+  upiAddText: {
+    ...FONT.bold,
+    fontSize: 18,
+    color: COLORS.ink,
+  },
+  qrBox: {
+    alignSelf: 'center',
+    padding: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: SIZES.boardEdge,
+    borderColor: COLORS.boardBlack,
+    borderRadius: SIZES.radius,
+  },
+  upiIdText: {
+    ...FONT.regular,
+    textAlign: 'center',
+    fontSize: TYPE.label,
+    color: COLORS.mutedText,
+  },
+  okBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.successSoft,
     borderWidth: 1,
     borderColor: COLORS.successBorder,
-    padding: 14,
-    gap: 10,
-    ...SHADOWS.card,
+    borderRadius: SIZES.radius,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  previewNote: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.successDark,
+  okText: {
+    ...FONT.semi,
+    flex: 1,
+    fontSize: TYPE.body,
+    color: COLORS.signalGreen,
+  },
+  failedBanner: {
+    backgroundColor: COLORS.warningSoft,
+    borderColor: COLORS.warningBorder,
+  },
+  failedText: {
+    color: COLORS.warning,
   },
   whatsappBubble: {
     backgroundColor: COLORS.whatsappBubble,
     borderWidth: 1,
     borderColor: COLORS.whatsappBubbleBorder,
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 10,
+    borderBottomLeftRadius: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  previewMessage: {
-    fontSize: 14,
-    lineHeight: 21,
+  whatsappText: {
+    ...FONT.regular,
+    fontSize: 17,
+    lineHeight: 23,
     color: COLORS.ink,
   },
-  previewActions: {
-    flexDirection: 'row',
-    gap: 10,
+  phoneLabel: {
+    ...FONT.semi,
+    fontSize: 18,
+    color: COLORS.ink,
   },
-  previewActionBtn: {
-    flex: 1,
-    minHeight: 46,
-    backgroundColor: COLORS.bg,
-    borderRadius: SIZES.radiusPill,
-    borderWidth: 1,
+  input: {
+    ...FONT.semi,
+    minHeight: SIZES.minTarget,
+    borderWidth: 2,
     borderColor: COLORS.hairlineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  previewActionText: {
-    fontSize: 14,
-    fontWeight: '700',
+    borderRadius: SIZES.radius,
+    paddingHorizontal: 12,
+    fontSize: TYPE.body,
     color: COLORS.ink,
   },
-  stickyFooter: {
-    backgroundColor: COLORS.surface,
+  footer: {
     borderTopWidth: 1,
     borderTopColor: COLORS.hairline,
-    paddingHorizontal: SIZES.padMd,
-    paddingTop: 10,
-    paddingBottom: 14,
-    ...SHADOWS.floating,
+    backgroundColor: COLORS.surface,
+    padding: SIZES.padMd,
   },
-  confirmBtn: {
-    minHeight: SIZES.pttHeight,
-    backgroundColor: COLORS.primary,
-    borderRadius: SIZES.radiusPill,
+  confirmButton: {
+    minHeight: SIZES.ptt,
+    borderRadius: 8,
+    borderWidth: SIZES.boardEdge,
+    borderColor: COLORS.boardBlack,
+    backgroundColor: COLORS.boardYellow,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 18,
-    ...SHADOWS.cta,
+    gap: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  confirmTextWrap: {
-    alignItems: 'flex-start',
+  resendButton: {
+    backgroundColor: COLORS.surface,
   },
-  confirmBtnText: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
+  confirmIcon: {
+    flexShrink: 0,
+  },
+  confirmCopy: {
+    flexShrink: 1,
+  },
+  confirmTitle: {
+    ...FONT.heavy,
+    fontSize: 22,
+    lineHeight: 27,
+    color: COLORS.ink,
     fontVariant: ['tabular-nums'],
   },
-  confirmSubText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.brandSubtitle,
+  confirmSub: {
+    ...FONT.semi,
+    fontSize: TYPE.label,
+    color: COLORS.ink,
   },
-  disabledBtn: {
-    backgroundColor: '#94A3B8',
+  footerNote: {
+    ...FONT.semi,
+    minHeight: SIZES.minTarget,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+    textAlign: 'center',
   },
   pressed: {
-    opacity: 0.82,
+    opacity: 0.8,
   },
+});
+
+const segmentSelected = StyleSheet.create({
+  paid: { backgroundColor: COLORS.signalGreen },
+  baaki: { backgroundColor: COLORS.signalRed },
+  part: { backgroundColor: COLORS.boardBlack },
 });

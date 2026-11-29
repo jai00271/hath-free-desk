@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -63,6 +63,15 @@ export function LiveWorkbenchTab({
   onJumpToInventory,
 }: LiveWorkbenchTabProps) {
   const [typedText, setTypedText] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
+  const hasActiveTranscript = isRecording || segments.length > 0;
+
+  // On small mobile screens, bring active transcript & status into view immediately.
+  useEffect(() => {
+    if (hasActiveTranscript) {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [hasActiveTranscript, transcriptSource]);
 
   const handleSendTyped = () => {
     const clean = typedText.trim();
@@ -74,11 +83,89 @@ export function LiveWorkbenchTab({
   return (
     <View style={styles.root}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Show active banner & streaming transcript at TOP on mobile so users watch it live before the bill sheet opens */}
+        {statusBanner ? (
+          <View style={styles.bannerBox}>
+            <View style={styles.bannerIconWrap}>
+              <Icon
+                name={isSpeakingConfirmation ? 'volume' : 'sparkle'}
+                size={18}
+                color={COLORS.primary}
+              />
+            </View>
+            <Text style={styles.bannerText}>{statusBanner}</Text>
+            {canUndo ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Undo last voice action"
+                onPress={onUndoLastAction}
+                style={({ pressed }) => [
+                  styles.bannerUndoBtn,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <Icon name="undo" size={16} color="#FFFFFF" />
+                <Text style={styles.bannerUndoText}>Undo</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {hasActiveTranscript ? (
+          <TranscriptBox
+            segments={segments}
+            visibleWordLimit={visibleWordLimit}
+            isRecording={isRecording}
+            sourceLabel={transcriptSource}
+          />
+        ) : null}
+
+        {(activeBill || draftSkuCount > 0) ? (
+          <View style={styles.quickActionRow}>
+            {activeBill ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open current bill"
+                onPress={onReopenBill}
+                style={({ pressed }) => [
+                  styles.quickOpenBtn,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <Icon name="receipt" size={20} color="#FFFFFF" />
+                <Text style={styles.quickOpenText}>
+                  View Bill · {activeBill.customerName} ({formatRs(activeBill.totalPaise)})
+                </Text>
+                <Icon name="chevron-right" size={20} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+
+            {draftSkuCount > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Draft SKUs tab"
+                onPress={onJumpToInventory}
+                style={({ pressed }) => [
+                  styles.quickDraftBtn,
+                  pressed && styles.cardPressed,
+                ]}
+              >
+                <Icon name="camera" size={20} color={COLORS.warning} />
+                <Text style={styles.quickDraftText}>
+                  {draftSkuCount} Draft SKU waiting for photo
+                </Text>
+                <Icon name="chevron-right" size={20} color={COLORS.warning} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>WhatsApp Voice Notes</Text>
           <View style={styles.countPill}>
@@ -181,78 +268,13 @@ export function LiveWorkbenchTab({
           })}
         </View>
 
-        {statusBanner ? (
-          <View style={styles.bannerBox}>
-            <View style={styles.bannerIconWrap}>
-              <Icon
-                name={isSpeakingConfirmation ? 'volume' : 'sparkle'}
-                size={18}
-                color={COLORS.primary}
-              />
-            </View>
-            <Text style={styles.bannerText}>{statusBanner}</Text>
-            {canUndo ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Undo last voice action"
-                onPress={onUndoLastAction}
-                style={({ pressed }) => [
-                  styles.bannerUndoBtn,
-                  pressed && styles.cardPressed,
-                ]}
-              >
-                <Icon name="undo" size={16} color="#FFFFFF" />
-                <Text style={styles.bannerUndoText}>Undo</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        <TranscriptBox
-          segments={segments}
-          visibleWordLimit={visibleWordLimit}
-          isRecording={isRecording}
-          sourceLabel={transcriptSource}
-        />
-
-        {(activeBill || draftSkuCount > 0) ? (
-          <View style={styles.quickActionRow}>
-            {activeBill ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open current bill"
-                onPress={onReopenBill}
-                style={({ pressed }) => [
-                  styles.quickOpenBtn,
-                  pressed && styles.cardPressed,
-                ]}
-              >
-                <Icon name="receipt" size={20} color="#FFFFFF" />
-                <Text style={styles.quickOpenText}>
-                  View Bill · {activeBill.customerName} ({formatRs(activeBill.totalPaise)})
-                </Text>
-                <Icon name="chevron-right" size={20} color="#FFFFFF" />
-              </Pressable>
-            ) : null}
-
-            {draftSkuCount > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open Draft SKUs tab"
-                onPress={onJumpToInventory}
-                style={({ pressed }) => [
-                  styles.quickDraftBtn,
-                  pressed && styles.cardPressed,
-                ]}
-              >
-                <Icon name="camera" size={20} color={COLORS.warning} />
-                <Text style={styles.quickDraftText}>
-                  {draftSkuCount} Draft SKU waiting for photo
-                </Text>
-                <Icon name="chevron-right" size={20} color={COLORS.warning} />
-              </Pressable>
-            ) : null}
-          </View>
+        {!hasActiveTranscript ? (
+          <TranscriptBox
+            segments={segments}
+            visibleWordLimit={visibleWordLimit}
+            isRecording={isRecording}
+            sourceLabel={transcriptSource}
+          />
         ) : null}
       </ScrollView>
 

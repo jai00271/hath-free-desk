@@ -138,10 +138,16 @@ export function BillSheet({
     <Modal
       visible={visible}
       animationType="slide"
-      transparent={false}
+      transparent={true}
       onRequestClose={onClose}
     >
       <View style={styles.webShell}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss bill sheet"
+          onPress={onClose}
+          style={styles.scrimTop}
+        />
         <View style={styles.sheetRoot}>
           {/* Sheet handle + clean header */}
           <View style={styles.topBar}>
@@ -562,14 +568,22 @@ export function BillSheet({
 const styles = StyleSheet.create({
   webShell: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? COLORS.webBackdrop : COLORS.bg,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
     alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  scrimTop: {
+    width: '100%',
+    height: 44,
   },
   sheetRoot: {
     flex: 1,
     width: '100%',
     maxWidth: Platform.OS === 'web' ? 440 : undefined,
     backgroundColor: COLORS.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
   },
   topBar: {
     backgroundColor: COLORS.surface,

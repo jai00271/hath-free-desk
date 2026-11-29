@@ -90,6 +90,7 @@ function HathFreeDeskApp() {
 
   const demoClipIndexRef = useRef(0);
   const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sheetOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordCapRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,6 +118,10 @@ function HathFreeDeskApp() {
     if (streamTimerRef.current) {
       clearInterval(streamTimerRef.current);
       streamTimerRef.current = null;
+    }
+    if (sheetOpenTimerRef.current) {
+      clearTimeout(sheetOpenTimerRef.current);
+      sheetOpenTimerRef.current = null;
     }
     if (confirmTimerRef.current) {
       clearTimeout(confirmTimerRef.current);
@@ -214,6 +219,11 @@ function HathFreeDeskApp() {
       const nextSegments = parsed.segments;
       setSegments(nextSegments);
       setTranscriptSource(opts.sourceLabel);
+      setStatusBanner(
+        opts.preNotice
+          ? `${opts.preNotice} · Transcribing...`
+          : `Transcribing (${opts.sourceLabel})...`,
+      );
 
       // Stream words quickly (~55ms per word) so filtered banter & memory tags appear live
       const totalWords = countSegmentWords(nextSegments);
@@ -369,7 +379,6 @@ function HathFreeDeskApp() {
         });
 
         setActiveBill(nextBill);
-        setBillSheetVisible(true);
         triggerHaptic('success');
 
         const statusWord =
@@ -379,8 +388,14 @@ function HathFreeDeskApp() {
         const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
         playSpokenConfirmation(
           `${nextBill.customerName}, total ${formatRs(nextBill.totalPaise)}, ${statusWord}.`,
-          `${bannerPrefix}${nextBill.customerName}: ${formatRs(nextBill.totalPaise)} (${statusWord})`,
+          `${bannerPrefix}${nextBill.customerName}: ${formatRs(nextBill.totalPaise)} (${statusWord}) — Opening bill...`,
         );
+
+        // Let mobile users see the filtered transcript & Memory tags for 1.1s before sliding up the bill sheet
+        sheetOpenTimerRef.current = setTimeout(() => {
+          setBillSheetVisible(true);
+          sheetOpenTimerRef.current = null;
+        }, 1100);
       };
 
       if (totalWords <= 3) {

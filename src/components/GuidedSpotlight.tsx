@@ -6,8 +6,9 @@ import {
   Text,
   View,
 } from 'react-native';
+import { STR } from '../copy/strings';
 import { Icon } from './Icons';
-import { COLORS, SHADOWS, SIZES } from './theme';
+import { COLORS, FONT, SHADOWS, SIZES, TYPE } from './theme';
 
 export type SpotlightTargetId = 'queue' | 'dock' | 'ledger' | 'catalogTab';
 export type MeasurableView = React.ComponentRef<typeof View>;
@@ -48,36 +49,9 @@ export interface SpotlightStep {
   tag: string;
 }
 
-export const SPOTLIGHT_STEPS: SpotlightStep[] = [
-  {
-    id: 'queue',
-    tag: 'Customer Orders',
-    title: 'WhatsApp Voice Notes',
-    description:
-      'Forwarded customer voice notes land here. Tap any card to turn Hinglish speech into a verified bill and offline UPI QR.',
-  },
-  {
-    id: 'dock',
-    tag: 'Hands-Free Input',
-    title: 'Push-to-Talk Voice Counter',
-    description:
-      'Tap to speak orders mid-task (10s max, never always-on). Background workshop banter is stripped out automatically.',
-  },
-  {
-    id: 'ledger',
-    tag: 'Deterministic Math',
-    title: 'Paid Today & Due (Baaki)',
-    description:
-      'Confirmed bills update cash collected, unpaid credit (Baaki), and live stock using exact integer math — never LLM math.',
-  },
-  {
-    id: 'catalogTab',
-    tag: 'Shop Intelligence',
-    title: 'Catalog, Drafts & Nicknames',
-    description:
-      'Attach photos later to voice-dictated items, adjust stock, and teach local shorthand like "kacha cotton" → Cotton Filling.',
-  },
-];
+export const SPOTLIGHT_STEPS: SpotlightStep[] = (
+  ['queue', 'dock', 'ledger', 'catalogTab'] as const
+).map((id) => ({ id, ...STR.tour.steps[id] }));
 
 interface Rect {
   x: number;
@@ -96,6 +70,7 @@ interface GuidedSpotlightProps {
 }
 
 const PAD = 6;
+const CALLOUT_ROOM = 340;
 
 export function GuidedSpotlight({
   visible,
@@ -181,7 +156,7 @@ export function GuidedSpotlight({
   const rightX = Math.min(cw, rx + rw);
 
   const spaceBelow = ch - bottomY;
-  const placeAbove = spaceBelow < 210 && ry > 190;
+  const placeAbove = spaceBelow < CALLOUT_ROOM && ry > CALLOUT_ROOM;
   const isLast = stepIndex === SPOTLIGHT_STEPS.length - 1;
 
   return (
@@ -212,7 +187,7 @@ export function GuidedSpotlight({
           styles.callout,
           placeAbove
             ? { bottom: Math.max(12, ch - ry + 12) }
-            : { top: Math.min(ch - 210, bottomY + 12) },
+            : { top: Math.max(12, Math.min(ch - CALLOUT_ROOM, bottomY + 12)) },
         ]}
       >
         <View style={styles.calloutHeader}>
@@ -223,12 +198,11 @@ export function GuidedSpotlight({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close visual guide"
+            accessibilityLabel={STR.tour.close}
             onPress={onClose}
-            hitSlop={8}
             style={styles.closeBtn}
           >
-            <Icon name="close" size={16} color={COLORS.inkSecondary} />
+            <Icon name="close" size={26} color={COLORS.ink} />
           </Pressable>
         </View>
 
@@ -241,14 +215,12 @@ export function GuidedSpotlight({
               <Pressable
                 key={s.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Highlight part ${idx + 1}: ${s.title}`}
+                accessibilityLabel={STR.tour.showStep(idx + 1, s.title)}
                 onPress={() => onChangeStep(idx)}
-                hitSlop={6}
-                style={[
-                  styles.dot,
-                  idx === stepIndex && styles.dotActive,
-                ]}
-              />
+                style={styles.dotTarget}
+              >
+                <View style={[styles.dot, idx === stepIndex && styles.dotActive]} />
+              </Pressable>
             ))}
           </View>
 
@@ -262,7 +234,7 @@ export function GuidedSpotlight({
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.backBtnText}>Back</Text>
+                <Text style={styles.backBtnText}>{STR.tour.back}</Text>
               </Pressable>
             ) : (
               <Pressable
@@ -273,7 +245,7 @@ export function GuidedSpotlight({
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.backBtnText}>Skip</Text>
+                <Text style={styles.backBtnText}>{STR.tour.skip}</Text>
               </Pressable>
             )}
 
@@ -292,7 +264,7 @@ export function GuidedSpotlight({
               ]}
             >
               <Text style={styles.nextBtnText}>
-                {isLast ? 'Got It' : 'Next'}
+                {isLast ? STR.tour.done : STR.tour.next}
               </Text>
               {!isLast ? (
                 <Icon name="arrow-right" size={14} color="#FFFFFF" strokeWidth={2.5} />
@@ -316,13 +288,13 @@ const styles = StyleSheet.create({
   },
   scrim: {
     position: 'absolute',
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: 'rgba(10, 10, 12, 0.72)',
   },
   focusRing: {
     position: 'absolute',
-    borderRadius: 16,
-    borderWidth: 2.5,
-    borderColor: '#34D399',
+    borderRadius: SIZES.radius,
+    borderWidth: SIZES.boardEdge,
+    borderColor: COLORS.boardYellow,
     backgroundColor: 'transparent',
   },
   callout: {
@@ -330,11 +302,11 @@ const styles = StyleSheet.create({
     left: 14,
     right: 14,
     backgroundColor: COLORS.surface,
-    borderRadius: 18,
-    padding: 15,
+    borderRadius: SIZES.radius,
+    padding: 14,
     gap: 8,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
+    borderWidth: SIZES.boardEdge,
+    borderColor: COLORS.boardBlack,
     ...SHADOWS.floating,
   },
   calloutHeader: {
@@ -347,87 +319,86 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: SIZES.radiusPill,
+    borderRadius: 4,
   },
   stepPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.primary,
+    ...FONT.bold,
+    fontSize: TYPE.label,
+    color: COLORS.ink,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: COLORS.bg,
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
     justifyContent: 'center',
     alignItems: 'center',
   },
   calloutTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    ...FONT.bold,
+    fontSize: TYPE.title,
     color: COLORS.ink,
-    letterSpacing: -0.2,
   },
   calloutDesc: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: COLORS.inkSecondary,
-    fontWeight: '500',
+    ...FONT.regular,
+    fontSize: TYPE.body,
+    lineHeight: 26,
+    color: COLORS.ink,
   },
   calloutFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginTop: 4,
-    gap: 10,
+    gap: 4,
   },
   dotsRow: {
     flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  dotTarget: {
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 6,
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: COLORS.hairlineStrong,
   },
   dotActive: {
-    width: 22,
-    backgroundColor: COLORS.primary,
+    width: 26,
+    backgroundColor: COLORS.boardBlack,
   },
   navBtns: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
   },
   backBtn: {
-    minHeight: 38,
-    paddingHorizontal: 13,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: COLORS.bg,
+    flex: 1,
+    minHeight: SIZES.minTarget,
+    borderRadius: SIZES.radius,
+    borderWidth: 2,
+    borderColor: COLORS.hairline,
     justifyContent: 'center',
     alignItems: 'center',
   },
   backBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
   },
   nextBtn: {
-    minHeight: 38,
-    paddingHorizontal: 15,
-    borderRadius: SIZES.radiusPill,
-    backgroundColor: COLORS.primary,
+    flex: 1.4,
+    minHeight: SIZES.minTarget,
+    borderRadius: SIZES.radius,
+    backgroundColor: COLORS.boardBlack,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 8,
     justifyContent: 'center',
   },
   nextBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    ...FONT.bold,
+    fontSize: TYPE.body,
+    color: COLORS.surface,
   },
   pressed: {
     opacity: 0.82,

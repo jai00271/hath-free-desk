@@ -9,11 +9,12 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { formatRupeesDecimal } from '../core/billing';
+import { STR } from '../copy/strings';
 import { SAMPLE_PRODUCT_PHOTO_URI } from '../core/seed';
 import type { CatalogItem, DraftSku, ShopMemoryRule } from '../core/types';
 import { Icon } from './Icons';
 import { ProductSwatch } from './ProductSwatch';
-import { COLORS, SHADOWS, SIZES } from './theme';
+import { COLORS, FONT, SHADOWS, SIZES } from './theme';
 
 type InventoryFilter = 'all' | 'drafts' | 'stock' | 'memory';
 
@@ -87,10 +88,10 @@ export function InventoryTab({
   const showMemory = filter === 'all' || filter === 'memory';
 
   const filterChips: Array<{ id: InventoryFilter; label: string }> = [
-    { id: 'all', label: 'All' },
-    { id: 'drafts', label: `Pending (${draftSkus.length})` },
-    { id: 'stock', label: `Catalog (${catalog.length})` },
-    { id: 'memory', label: `Nicknames (${memoryRules.length})` },
+    { id: 'all', label: STR.samaan.all },
+    { id: 'drafts', label: STR.samaan.newChip(draftSkus.length) },
+    { id: 'stock', label: STR.samaan.stockChip(catalog.length) },
+    { id: 'memory', label: STR.samaan.shortChip(memoryRules.length) },
   ];
 
   return (
@@ -144,7 +145,7 @@ export function InventoryTab({
           <View style={styles.section}>
             <View style={styles.sectionHeaderBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Dictated Items (Pending Photo)</Text>
+                <Text style={styles.sectionTitle}>{STR.samaan.newTitle}</Text>
                 <View style={styles.pillCount}>
                   <Text style={styles.pillCountText}>{draftSkus.length} pending</Text>
                 </View>
@@ -160,7 +161,7 @@ export function InventoryTab({
                   <Icon name="camera" size={20} color={COLORS.inkMuted} />
                 </View>
                 <Text style={styles.emptyText}>
-                  No pending items yet. On Voice Orders, tap "Dictate Item" to add a new item hands-free and attach its photo here.
+                  {STR.samaan.newEmpty}
                 </Text>
               </View>
             ) : (
@@ -222,7 +223,7 @@ export function InventoryTab({
           <View style={styles.section}>
             <View style={styles.sectionHeaderBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Live Catalog & Stock</Text>
+                <Text style={styles.sectionTitle}>{STR.samaan.stockTitle}</Text>
                 <View style={styles.pillCount}>
                   <Text style={styles.pillCountText}>{catalog.length} items</Text>
                 </View>
@@ -316,7 +317,7 @@ export function InventoryTab({
           <View style={styles.section}>
             <View style={styles.sectionHeaderBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Shop Nicknames (Memory)</Text>
+                <Text style={styles.sectionTitle}>{STR.samaan.shortTitle}</Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Add Shop Nickname rule"
@@ -331,7 +332,7 @@ export function InventoryTab({
                 >
                   <Icon name={showAddRule ? 'close' : 'plus'} size={15} color="#FFFFFF" />
                   <Text style={styles.addRuleBtnText}>
-                    {showAddRule ? 'Close' : 'Add Nickname'}
+                    {showAddRule ? STR.samaan.closeShort : STR.samaan.addShort}
                   </Text>
                 </Pressable>
               </View>
@@ -456,8 +457,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   filterChipText: {
+    ...FONT.bold,
     fontSize: 13,
-    fontWeight: '700',
     color: COLORS.inkSecondary,
   },
   filterChipTextActive: {
@@ -485,17 +486,16 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: {
+    ...FONT.heavy,
     fontSize: 17,
-    fontWeight: '800',
     color: COLORS.ink,
     flex: 1,
-    letterSpacing: -0.2,
   },
   sectionSubtitle: {
+    ...FONT.regular,
     fontSize: 13,
     lineHeight: 18,
     color: COLORS.inkSecondary,
-    fontWeight: '500',
   },
   pillCount: {
     backgroundColor: COLORS.surfaceTrack,
@@ -504,8 +504,8 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radiusPill,
   },
   pillCountText: {
+    ...FONT.bold,
     fontSize: 12,
-    fontWeight: '700',
     color: COLORS.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
@@ -520,9 +520,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   noticeText: {
+    ...FONT.bold,
     flex: 1,
     fontSize: 14,
-    fontWeight: '700',
     color: COLORS.successDark,
   },
   emptyCard: {
@@ -545,11 +545,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
+    ...FONT.regular,
     flex: 1,
     fontSize: 14,
     lineHeight: 20,
     color: COLORS.inkSecondary,
-    fontWeight: '500',
   },
   draftCard: {
     backgroundColor: COLORS.surface,
@@ -579,8 +579,8 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radiusPill,
   },
   pendingPillText: {
+    ...FONT.bold,
     fontSize: 11,
-    fontWeight: '700',
     color: COLORS.warning,
   },
   rowTitleWrap: {
@@ -588,13 +588,13 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   itemName: {
+    ...FONT.bold,
     fontSize: 17,
-    fontWeight: '700',
     color: COLORS.ink,
   },
   itemMeta: {
+    ...FONT.semi,
     fontSize: 14,
-    fontWeight: '600',
     color: COLORS.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
@@ -616,8 +616,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   pickPhotoText: {
+    ...FONT.bold,
     fontSize: 14,
-    fontWeight: '700',
     color: COLORS.ink,
   },
   samplePublishBtn: {
@@ -632,8 +632,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   samplePublishText: {
+    ...FONT.bold,
     fontSize: 14,
-    fontWeight: '700',
     color: '#FFFFFF',
   },
   groupedCard: {
@@ -668,8 +668,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   priceText: {
+    ...FONT.bold,
     fontSize: 15,
-    fontWeight: '700',
     color: COLORS.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
@@ -685,8 +685,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerSoft,
   },
   stockPillText: {
+    ...FONT.bold,
     fontSize: 12,
-    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   lowStockText: {
@@ -719,8 +719,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   addRuleBtnText: {
+    ...FONT.bold,
     fontSize: 13,
-    fontWeight: '700',
     color: '#FFFFFF',
   },
   addRuleForm: {
@@ -733,6 +733,7 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   ruleInput: {
+    ...FONT.semi,
     minHeight: 48,
     borderWidth: 1,
     borderColor: COLORS.hairlineStrong,
@@ -743,8 +744,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
   },
   pickLabel: {
+    ...FONT.bold,
     fontSize: 13,
-    fontWeight: '700',
     color: COLORS.inkSecondary,
   },
   itemChips: {
@@ -766,13 +767,13 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   itemChipText: {
+    ...FONT.semi,
     fontSize: 13,
-    fontWeight: '600',
     color: COLORS.ink,
   },
   itemChipTextActive: {
+    ...FONT.bold,
     color: COLORS.primary,
-    fontWeight: '700',
   },
   saveRuleBtn: {
     minHeight: 50,
@@ -785,8 +786,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#94A3B8',
   },
   saveRuleText: {
+    ...FONT.bold,
     fontSize: 16,
-    fontWeight: '700',
     color: '#FFFFFF',
   },
   memoryRow: {
@@ -804,13 +805,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   memoryPhrase: {
+    ...FONT.bold,
     fontSize: 16,
-    fontWeight: '700',
     color: COLORS.ink,
   },
   memoryTarget: {
+    ...FONT.semi,
     fontSize: 13,
-    fontWeight: '600',
     color: COLORS.successDark,
   },
   deleteRuleBtn: {

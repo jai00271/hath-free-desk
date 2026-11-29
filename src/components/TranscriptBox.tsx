@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { STR } from '../copy/strings';
 import type { TranscriptSegment } from '../core/types';
 import { Icon } from './Icons';
-import { COLORS, SHADOWS, SIZES } from './theme';
+import { COLORS, FONT, SIZES, TYPE } from './theme';
 
 interface TranscriptBoxProps {
   segments: TranscriptSegment[];
@@ -12,6 +13,9 @@ interface TranscriptBoxProps {
   sourceLabel?: string | null;
   compact?: boolean;
 }
+
+// Beyond this many characters the clamp is likely to hide words, so offer "see all".
+const LONG_TRANSCRIPT = { full: 175, compact: 70 };
 
 function sliceWords(text: string, remaining: number): { shown: string; used: number } {
   if (remaining <= 0) return { shown: '', used: 0 };
@@ -31,6 +35,7 @@ function sliceWords(text: string, remaining: number): { shown: string; used: num
   return { shown: result, used: wordsUsed };
 }
 
+/** "Suna": what the phone heard, with side-talk struck through and short names tagged. */
 export function TranscriptBox({
   segments,
   visibleWordLimit,
@@ -39,231 +44,125 @@ export function TranscriptBox({
   sourceLabel,
   compact = false,
 }: TranscriptBoxProps) {
-  const [expandedInSheet, setExpandedInSheet] = useState(false);
-  const hasContent = segments.length > 0;
+  const [expanded, setExpanded] = useState(false);
+  const transcriptKey = segments.map((s) => s.text).join('|');
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [transcriptKey]);
+
   let remaining = visibleWordLimit ?? Number.MAX_SAFE_INTEGER;
-
-  const banterSegments = segments.filter((s) => s.kind === 'banter');
-  const memorySegments = segments.filter((s) => s.kind === 'memory');
-
-  // In compact Bill Sheet mode, keep the filtered proof crisp & above-the-fold without burying bill items.
-  if (compact && hasContent && !expandedInSheet) {
-    const cleanSummary = segments
-      .filter((s) => s.kind !== 'banter')
-      .map((s) => s.text.trim())
-      .filter(Boolean)
-      .join(' ');
-
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Expand full filtered transcript"
-        onPress={() => setExpandedInSheet(true)}
-        style={styles.compactCard}
-      >
-        <View style={styles.compactTopRow}>
-          <View style={styles.titleWrap}>
-            <View
-              style={[
-                styles.liveDot,
-                isRecording ? styles.liveDotActive : styles.liveDotIdle,
-              ]}
-            />
-            <Text style={styles.title}>Filtered Transcript</Text>
-          </View>
-          <Text style={styles.toggleLink}>Expand</Text>
-        </View>
-
-        <Text style={styles.compactQuote} numberOfLines={2}>
-          "{cleanSummary}"
-        </Text>
-
-        {(banterSegments.length > 0 || memorySegments.length > 0) ? (
-          <View style={styles.compactBadgesRow}>
-            {banterSegments.map((b, i) => (
-              <View key={`cb-${i}`} style={styles.compactBanterChip}>
-                <Text style={styles.banterTag}>Side-talk ignored</Text>
-                <Text style={styles.compactBanterText} numberOfLines={1}>
-                  {b.text}
-                </Text>
-              </View>
-            ))}
-            {memorySegments.map((m, i) => (
-              <View key={`cm-${i}`} style={styles.compactMemoryChip}>
-                <Icon name="sparkle" size={12} color={COLORS.successDark} strokeWidth={2.3} />
-                <Text style={styles.memoryBadgeText} numberOfLines={1}>
-                  Nickname → {m.resolvedLabel ?? m.text}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </Pressable>
-    );
+  const shownSegments: TranscriptSegment[] = [];
+  for (const segment of segments) {
+    const { shown, used } = sliceWords(segment.text, remaining);
+    remaining -= used;
+    if (shown.trim()) shownSegments.push({ ...segment, text: shown.trim() });
   }
 
+  const hasBanter = shownSegments.some((s) => s.kind === 'banter');
+  const shortNames = new Map(
+    shownSegments
+      .filter((s) => s.kind === 'memory')
+      .map((s) => [
+        s.text.toLowerCase(),
+        compact
+          ? (s.resolvedLabel ?? s.text)
+          : s.resolvedLabel
+            ? `${s.text} = ${s.resolvedLabel}`
+            : s.text,
+      ]),
+  );
+  const isLong =
+    segments.reduce((sum, s) => sum + s.text.length, 0) >
+    LONG_TRANSCRIPT[compact ? 'compact' : 'full'];
+
+  const status = isRecording
+    ? STR.heard.listening
+    : (sourceLabel ?? (isStreaming ? STR.heard.understanding : null));
+
   return (
-    <View style={[styles.container, compact && styles.containerCompact]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      aria-expanded={expanded}
+      onPress={() => setExpanded((prev) => !prev)}
+      style={[styles.card, compact && styles.cardCompact]}
+    >
       <View style={styles.headerRow}>
-        <View style={styles.titleWrap}>
-          <View
-            style={[
-              styles.liveDot,
-              isRecording || isStreaming ? styles.liveDotActive : styles.liveDotIdle,
-            ]}
-          />
-          <Text style={styles.title}>
-            {isRecording
-              ? 'Listening...'
-              : isStreaming
-                ? 'Transcribing...'
-                : compact
-                  ? 'Filtered Transcript'
-                  : 'Live Transcript'}
-          </Text>
-        </View>
+        <Text style={[styles.title, compact && styles.titleCompact]}>{STR.heard.title}</Text>
         {compact ? (
-          <Pressable onPress={() => setExpandedInSheet(false)} hitSlop={8}>
-            <Text style={styles.toggleLink}>Collapse</Text>
-          </Pressable>
-        ) : sourceLabel ? (
-          <View style={styles.sourceChip}>
-            <Text style={styles.sourceLabel} numberOfLines={1}>
-              {sourceLabel}
-            </Text>
-          </View>
+          <Text style={styles.toggle}>{expanded ? STR.heard.seeLess : STR.heard.seeAll}</Text>
+        ) : status ? (
+          <Text style={styles.source} numberOfLines={1}>
+            {status}
+          </Text>
         ) : null}
       </View>
 
-      {!hasContent ? (
-        <Text style={styles.emptyText}>
-          {isRecording
-            ? 'Speak naturally in Hinglish. Workshop side-talk is filtered automatically.'
-            : 'Tap any WhatsApp note above, press Talk, or type Hinglish below.'}
-        </Text>
-      ) : (
-        <View style={styles.segmentsStack}>
-          {segments.map((seg, idx) => {
-            if (remaining <= 0) return null;
-            const { shown, used } = sliceWords(seg.text, remaining);
-            remaining -= used;
-            if (!shown.trim()) return null;
+      <Text
+        style={[styles.paragraph, compact && styles.paragraphCompact]}
+        numberOfLines={expanded ? undefined : compact ? 2 : 4}
+      >
+        {shownSegments.length === 0
+          ? STR.heard.speakNow
+          : shownSegments.map((segment, idx) => (
+              <React.Fragment key={idx}>
+                {idx > 0 ? ' ' : ''}
+                <Text
+                  style={
+                    segment.kind === 'banter'
+                      ? styles.banter
+                      : segment.kind === 'memory'
+                        ? styles.memory
+                        : undefined
+                  }
+                >
+                  {segment.text}
+                </Text>
+              </React.Fragment>
+            ))}
+      </Text>
 
-            if (seg.kind === 'banter') {
-              return (
-                <View key={`b-${idx}`} style={styles.banterCard}>
-                  <View style={styles.banterTagPill}>
-                    <Text style={styles.banterTag}>Side-talk ignored</Text>
-                  </View>
-                  <Text style={styles.banterText}>{shown.trim()}</Text>
-                </View>
-              );
-            }
-
-            if (seg.kind === 'memory') {
-              return (
-                <View key={`m-${idx}`} style={styles.memoryCard}>
-                  <Text style={styles.memoryText}>{shown.trim()}</Text>
-                  <View style={styles.memoryBadge}>
-                    <Icon name="sparkle" size={13} color={COLORS.successDark} strokeWidth={2.2} />
-                    <Text style={styles.memoryBadgeText}>
-                      Shop Nickname{seg.resolvedLabel ? ` → ${seg.resolvedLabel}` : ''}
-                    </Text>
-                  </View>
-                </View>
-              );
-            }
-
-            return (
-              <Text key={`t-${idx}`} style={styles.normalText}>
-                {shown.trim()}
-              </Text>
-            );
-          })}
+      {hasBanter || shortNames.size > 0 ? (
+        <View style={styles.chips}>
+          {hasBanter ? (
+            <View style={[styles.chip, compact && styles.chipOnTint]}>
+              <Icon name="slash" size={16} color={COLORS.mutedText} />
+              <Text style={styles.chipText}>{STR.heard.banterRemoved}</Text>
+            </View>
+          ) : null}
+          {[...shortNames].map(([phrase, chipLabel]) => (
+            <View key={phrase} style={[styles.chip, styles.chipMemory]}>
+              <Icon name="sparkle" size={16} color={COLORS.memoryBlue} />
+              <Text style={[styles.chipText, styles.chipTextMemory]}>{chipLabel}</Text>
+            </View>
+          ))}
         </View>
-      )}
-    </View>
+      ) : null}
+
+      {!compact && isLong ? (
+        <Text style={styles.toggle}>{expanded ? STR.heard.seeLess : STR.heard.seeAll}</Text>
+      ) : null}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  card: {
+    minHeight: SIZES.minTarget,
     backgroundColor: COLORS.surface,
-    borderRadius: SIZES.radius,
     borderWidth: 1,
     borderColor: COLORS.hairline,
-    padding: 14,
-    gap: 10,
-    overflow: 'hidden',
-    ...SHADOWS.card,
-  },
-  containerCompact: {
-    padding: 12,
-    gap: 8,
-  },
-  compactCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: SIZES.radius,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
-    padding: 12,
-    gap: 7,
-    overflow: 'hidden',
-    ...SHADOWS.card,
-  },
-  compactTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  toggleLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  compactQuote: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: COLORS.ink,
-    fontWeight: '500',
-  },
-  compactBadgesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
     gap: 6,
-    width: '100%',
   },
-  compactBanterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 5,
-    backgroundColor: COLORS.dangerSoft,
-    borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    maxWidth: '100%',
-  },
-  compactBanterText: {
-    fontSize: 13,
-    color: COLORS.dangerDark,
-    textDecorationLine: 'line-through',
-    fontWeight: '500',
-    flexShrink: 1,
-  },
-  compactMemoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.successSoft,
-    borderWidth: 1,
-    borderColor: COLORS.successBorder,
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    maxWidth: '100%',
+  cardCompact: {
+    backgroundColor: COLORS.surfaceSubtle,
+    paddingHorizontal: 12,
+    paddingBottom: 10,
   },
   headerRow: {
     flexDirection: 'row',
@@ -271,121 +170,74 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  titleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  liveDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-  },
-  liveDotIdle: {
-    backgroundColor: COLORS.primary,
-  },
-  liveDotActive: {
-    backgroundColor: COLORS.danger,
-  },
   title: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.inkSecondary,
-  },
-  sourceChip: {
-    backgroundColor: COLORS.bg,
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    maxWidth: 185,
-  },
-  sourceLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.inkSecondary,
-  },
-  emptyText: {
-    fontSize: 17,
-    lineHeight: 24,
-    color: COLORS.inkMuted,
-    fontWeight: '500',
-  },
-  segmentsStack: {
-    gap: 8,
-    width: '100%',
-  },
-  normalText: {
-    fontSize: 19,
-    lineHeight: 26,
+    ...FONT.bold,
+    fontSize: TYPE.body,
     color: COLORS.ink,
-    fontWeight: '600',
-    width: '100%',
   },
-  // Block-level wrapped pill guarantees zero horizontal overflow on 360px screens
-  banterCard: {
-    width: '100%',
-    backgroundColor: COLORS.dangerSoft,
-    borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    gap: 4,
+  titleCompact: {
+    fontSize: 17,
   },
-  banterTagPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF',
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  banterTag: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.danger,
-  },
-  banterText: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: COLORS.dangerDark,
-    textDecorationLine: 'line-through',
-    fontWeight: '500',
+  source: {
+    ...FONT.regular,
     flexShrink: 1,
+    fontSize: TYPE.label,
+    color: COLORS.mutedText,
   },
-  memoryCard: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    backgroundColor: COLORS.successSoft,
-    borderWidth: 1,
-    borderColor: COLORS.successBorder,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  toggle: {
+    ...FONT.bold,
+    fontSize: TYPE.label,
+    color: COLORS.ink,
+  },
+  paragraph: {
+    ...FONT.regular,
+    fontSize: TYPE.body,
+    lineHeight: 27,
+    color: COLORS.ink,
+  },
+  paragraphCompact: {
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  banter: {
+    color: COLORS.banterText,
+    textDecorationLine: 'line-through',
+    textDecorationColor: COLORS.signalRed,
+  },
+  memory: {
+    ...FONT.bold,
+    color: COLORS.memoryBlue,
+    backgroundColor: COLORS.memoryBlueSoft,
+  },
+  chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
     gap: 6,
+    marginTop: 2,
   },
-  memoryText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.successDark,
-    flexShrink: 1,
-  },
-  memoryBadge: {
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-    borderRadius: SIZES.radiusPill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    flexShrink: 1,
+    gap: 5,
+    maxWidth: '100%',
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
-  memoryBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.successDark,
+  chipOnTint: {
+    backgroundColor: COLORS.surface,
+  },
+  chipMemory: {
+    backgroundColor: COLORS.memoryBlueSoft,
+  },
+  chipText: {
+    ...FONT.semi,
     flexShrink: 1,
+    fontSize: TYPE.label,
+    color: COLORS.mutedText,
+  },
+  chipTextMemory: {
+    color: COLORS.memoryBlue,
   },
 });

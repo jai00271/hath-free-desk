@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import {
   RecordingPresets,
@@ -17,7 +18,7 @@ import {
   SafeAreaProvider,
   SafeAreaView,
 } from 'react-native-safe-area-context';
-import { Header, type ActiveTab } from './src/components/Header';
+import { Header, type ActiveTab, type SettingsPanel } from './src/components/Header';
 import { LiveWorkbenchTab } from './src/components/LiveWorkbenchTab';
 import { InventoryTab } from './src/components/InventoryTab';
 import { BillSheet } from './src/components/BillSheet';
@@ -27,7 +28,10 @@ import {
   type MeasurableViewRef,
   type SpotlightTargetId,
 } from './src/components/GuidedSpotlight';
-import { COLORS, SHADOWS, SIZES } from './src/components/theme';
+import { StationBoard } from './src/components/StationBoard';
+import { COLORS, FONT, FONT_ASSETS, SHADOWS, SIZES } from './src/components/theme';
+import { money } from './src/components/view';
+import { STR } from './src/copy/strings';
 import {
   confirmBillInStore,
   formatQty,
@@ -79,6 +83,9 @@ type UndoSnapshot =
       label: string;
     };
 
+const clipName = (label: string | undefined) =>
+  STR.clipNames[label ?? ''] ?? label ?? '';
+
 function countSegmentWords(segments: TranscriptSegment[]): number {
   return segments.reduce(
     (sum, seg) => sum + seg.text.trim().split(/\s+/).filter(Boolean).length,
@@ -106,6 +113,8 @@ function HathFreeDeskApp() {
   const [confirmedQueueBills, setConfirmedQueueBills] = useState<Record<string, ActiveBill>>({});
   const [tourVisible, setTourVisible] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+  const [settingsPanel, setSettingsPanel] = useState<SettingsPanel>(null);
+  const [unsentBillId, setUnsentBillId] = useState<string | null>(null);
 
   const shellRef = useRef<MeasurableView | null>(null);
   const queueRef = useRef<MeasurableView | null>(null);
@@ -215,7 +224,7 @@ function HathFreeDeskApp() {
         clearTimersAndSpeech();
         if (isRecordingRef.current) {
           void stopRecordingHardware();
-          setStatusBanner('Mic stopped (app backgrounded).');
+          setStatusBanner(STR.app.appBackgrounded);
         }
       }
     });
@@ -266,11 +275,7 @@ function HathFreeDeskApp() {
       setTranscriptSource(opts.sourceLabel);
       setIsStreaming(true);
       setSheetToast(null);
-      setStatusBanner(
-        opts.preNotice
-          ? `${opts.preNotice} · Transcribing...`
-          : `Transcribing (${opts.sourceLabel})...`,
-      );
+      setStatusBanner(opts.preNotice ?? null);
 
       // Stream words quickly (~65ms per word) so filtered banter & memory tags appear live
       const totalWords = countSegmentWords(nextSegments);
@@ -286,20 +291,21 @@ function HathFreeDeskApp() {
           if (parsed.items.length > 0) {
             const first = parsed.items[0];
             const catItem = store.catalog.find((c) => c.id === first.itemId);
-            const stockNote = catItem
-              ? ` (${formatQty(catItem.stock, catItem.unit)} in stock)`
-              : '';
-            const answer = `${first.name}: ₹${formatRupeesDecimal(first.unitPricePaise)}${first.unit === 'kg' ? '/kg' : ''}${stockNote}`;
-            playSpokenConfirmation(answer, answer);
+            const stock = catItem ? formatQty(catItem.stock, catItem.unit) : null;
+            const per = first.unit === 'kg' ? '/kg' : '';
+            playSpokenConfirmation(
+              `${first.name}: ₹${formatRupeesDecimal(first.unitPricePaise)}${per}${stock ? ` (${stock} in stock)` : ''}`,
+              `${first.name}: ${money(first.unitPricePaise)}${per}${stock ? ` (${STR.app.queryStock(stock)})` : ''}`,
+            );
           } else {
-            setStatusBanner('Price check: item not found in catalog.');
+            setStatusBanner(STR.app.queryNotFound);
           }
           return;
         }
 
         if (parsed.intent === 'undo') {
           if (undoStack.length === 0) {
-            setStatusBanner('Nothing to undo.');
+            setStatusBanner(STR.app.nothingToUndo);
             return;
           }
           const last = undoStack[undoStack.length - 1];
@@ -311,13 +317,13 @@ function HathFreeDeskApp() {
             persistStore({ ...store, draftSkus: last.draftSkus });
           }
           triggerHaptic('warning');
-          playSpokenConfirmation('Wapas kar diya.', `Undone: ${last.label}`);
+          playSpokenConfirmation('Wapas kar diya.', STR.app.undone(last.label));
           return;
         }
 
         if (parsed.intent === 'cancel') {
           if (!activeBill || activeBill.confirmed) {
-            setStatusBanner('No open draft bill to cancel.');
+            setStatusBanner(STR.app.nothingToCancel);
             return;
           }
           setUndoStack((prev) => [
@@ -326,24 +332,19 @@ function HathFreeDeskApp() {
               kind: 'bill',
               activeBill,
               billSheetVisible: true,
-              label: `Restored ${activeBill.customerName}'s bill`,
+              label: STR.app.undoCancel(activeBill.customerName),
             },
           ]);
           setActiveBill(null);
           setBillSheetVisible(false);
           triggerHaptic('warning');
-          playSpokenConfirmation(
-            'Bill cancel kar diya.',
-            'Draft bill cancelled. Tap Undo to restore.',
-          );
+          playSpokenConfirmation('Bill cancel kar diya.', STR.app.cancelled);
           return;
         }
 
         if (parsed.intent === 'draft_sku') {
           if (!parsed.draft_sku) {
-            setStatusBanner(
-              parsed.ambiguity_flags[0] ?? 'Could not read new item details.',
-            );
+            setStatusBanner(STR.app.newItemUnclear);
             return;
           }
           setUndoStack((prev) => [
@@ -351,7 +352,7 @@ function HathFreeDeskApp() {
             {
               kind: 'draft_sku',
               draftSkus: store.draftSkus,
-              label: `Removed draft ${parsed.draft_sku?.name}`,
+              label: STR.app.undoNewItem(parsed.draft_sku?.name ?? ''),
             },
           ]);
           const { drafts, draft, deduplicated } = upsertDraftSku(
@@ -365,20 +366,18 @@ function HathFreeDeskApp() {
           const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
           playSpokenConfirmation(
             `${draft.name} draft save ho gaya, ${formatRs(draft.pricePaise)}.`,
-            `${bannerPrefix}${deduplicated ? 'Updated' : 'Saved'} Draft SKU: ${draft.name} (₹${formatRupeesDecimal(draft.pricePaise)}, ${draft.stock} ${draft.unit}). Add photo in Stock tab.`,
+            `${bannerPrefix}${STR.app.newItemSaved(draft.name, money(draft.pricePaise), `${draft.stock} ${draft.unit}`, deduplicated)}`,
           );
           return;
         }
 
         if (parsed.intent === 'edit') {
           if (!activeBill || activeBill.confirmed) {
-            setStatusBanner(
-              'No active draft bill to edit. Tap a queue card or Counter+Banter first.',
-            );
+            setStatusBanner(STR.app.noBillToEdit);
             return;
           }
           if (parsed.items.length === 0) {
-            setStatusBanner('Tell me which item quantity to change.');
+            setStatusBanner(STR.app.whichItem);
             return;
           }
 
@@ -400,7 +399,7 @@ function HathFreeDeskApp() {
 
           if (!matchedExisting) {
             const targetName = parsed.items[0].name;
-            const msg = `${targetName} is not on this bill.`;
+            const msg = STR.app.notOnBill(targetName);
             setSheetToast(msg);
             setStatusBanner(msg);
             triggerHaptic('warning');
@@ -413,7 +412,7 @@ function HathFreeDeskApp() {
               kind: 'bill',
               activeBill,
               billSheetVisible: true,
-              label: `Reverted voice edit on ${activeBill.customerName}`,
+              label: STR.app.undoEdit(activeBill.customerName),
             },
           ]);
 
@@ -422,7 +421,7 @@ function HathFreeDeskApp() {
             items: nextItems,
             segments: [
               ...activeBill.segments,
-              { kind: 'text', text: ' · [Voice Undo] ' },
+              { kind: 'text', text: STR.app.voiceFixMarker },
               ...nextSegments,
             ],
           };
@@ -434,8 +433,8 @@ function HathFreeDeskApp() {
           const editedItem = parsed.items[0];
           const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
           const summaryMsg = editedItem.removeRequested
-            ? `Removed ${editedItem.name} · Total ₹${formatRupeesDecimal(updatedBill.totalPaise)}`
-            : `Updated ${editedItem.name} -> ${editedItem.quantity} · Total ₹${formatRupeesDecimal(updatedBill.totalPaise)}`;
+            ? STR.app.removed(editedItem.name, money(updatedBill.totalPaise))
+            : STR.app.updated(editedItem.name, editedItem.quantity, money(updatedBill.totalPaise));
           setSheetToast(summaryMsg);
           playSpokenConfirmation(
             editedItem.removeRequested
@@ -449,10 +448,7 @@ function HathFreeDeskApp() {
         // Standard order intent
         if (parsed.items.length === 0) {
           setStatusBanner(
-            opts.preNotice
-              ? `${opts.preNotice} · ${parsed.ambiguity_flags[0] ?? 'No catalog item matched.'}`
-              : (parsed.ambiguity_flags[0] ??
-                'No matching catalog or Shop Memory item found. Try adding a rule in Stock tab.'),
+            opts.preNotice ? `${opts.preNotice} · ${STR.app.noItem}` : STR.app.noItem,
           );
           return;
         }
@@ -463,7 +459,7 @@ function HathFreeDeskApp() {
             kind: 'bill',
             activeBill,
             billSheetVisible,
-            label: 'Undid last draft bill',
+            label: STR.app.undoOrder,
           },
         ]);
 
@@ -501,15 +497,14 @@ function HathFreeDeskApp() {
         const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
         playSpokenConfirmation(
           `${nextBill.customerName}, total ${formatRs(nextBill.totalPaise)}, ${statusWord}.`,
-          `${bannerPrefix}${nextBill.customerName}: ₹${formatRupeesDecimal(nextBill.totalPaise)} (${statusWord}) — Opening bill...`,
+          `${bannerPrefix}${STR.app.openingBill}`,
         );
 
         // Let mobile users see the filtered transcript & Memory tags for 1.1s before sliding up the bill sheet
         sheetOpenTimerRef.current = setTimeout(() => {
           setBillSheetVisible(true);
-          setStatusBanner(
-            `${nextBill.customerName}: ₹${formatRupeesDecimal(nextBill.totalPaise)} (${statusWord})`,
-          );
+          // The board already shows name, tag and total; keep only the notice.
+          setStatusBanner(opts.preNotice ?? null);
           sheetOpenTimerRef.current = null;
         }, 1100);
       };
@@ -556,9 +551,9 @@ function HathFreeDeskApp() {
     runParsedUtterance(result.transcript, {
       sourceLabel:
         result.mode === 'live'
-          ? 'Push-to-Talk (Live)'
-          : `Demo Clip: ${result.clipLabel ?? 'Counter'}`,
-      preNotice: result.notice,
+          ? STR.app.sourceLive
+          : STR.app.sourceDemo(clipName(result.clipLabel)),
+      preNotice: result.notice ? STR.app.liveFallback(clipName(result.clipLabel)) : null,
     });
   }, [runParsedUtterance, stopRecordingHardware]);
 
@@ -596,8 +591,8 @@ function HathFreeDeskApp() {
         demoClipIndex: preferredIdx,
       });
       runParsedUtterance(result.transcript, {
-        sourceLabel: `Demo Clip: ${result.clipLabel ?? 'PTT'}`,
-        preNotice: result.notice,
+        sourceLabel: STR.app.sourceDemo(clipName(result.clipLabel)),
+        preNotice: STR.app.demoMode,
       });
       return;
     }
@@ -614,8 +609,8 @@ function HathFreeDeskApp() {
           permissionDenied: true,
         });
         runParsedUtterance(fallback.transcript, {
-          sourceLabel: `Offline Clip: ${fallback.clipLabel ?? 'Fallback'}`,
-          preNotice: fallback.notice,
+          sourceLabel: STR.app.sourceDemo(clipName(fallback.clipLabel)),
+          preNotice: STR.app.micDenied(clipName(fallback.clipLabel)),
         });
         return;
       }
@@ -630,7 +625,7 @@ function HathFreeDeskApp() {
       isRecordingRef.current = true;
       setIsRecording(true);
       setRecordingSeconds(0);
-      setStatusBanner('Listening... Tap Stop when done (10s max).');
+      setStatusBanner(null);
 
       let elapsed = 0;
       recordTickRef.current = setInterval(() => {
@@ -650,8 +645,8 @@ function HathFreeDeskApp() {
         permissionDenied: true,
       });
       runParsedUtterance(fallback.transcript, {
-        sourceLabel: `Offline Clip: ${fallback.clipLabel ?? 'Fallback'}`,
-        preNotice: fallback.notice,
+        sourceLabel: STR.app.sourceDemo(clipName(fallback.clipLabel)),
+        preNotice: STR.app.micDenied(clipName(fallback.clipLabel)),
       });
     }
   }, [
@@ -672,13 +667,13 @@ function HathFreeDeskApp() {
         if (existing) {
           clearTimersAndSpeech();
           setActiveBill(existing);
-          setSheetToast('Already billed — view or resend on WhatsApp.');
+          setSheetToast(STR.app.alreadyBilled);
           setBillSheetVisible(true);
           return;
         }
       }
       runParsedUtterance(card.transcript, {
-        sourceLabel: `WhatsApp · ${card.customerName}`,
+        sourceLabel: STR.app.sourceWhatsApp(card.customerName),
         fallbackCustomerName: card.customerName,
         sourceQueueId: card.id,
       });
@@ -690,7 +685,7 @@ function HathFreeDeskApp() {
     (clip: DemoClip) => {
       triggerHaptic('tap');
       runParsedUtterance(clip.transcript, {
-        sourceLabel: `Clip: ${clip.label}`,
+        sourceLabel: STR.app.sourceDemo(clipName(clip.label)),
       });
     },
     [runParsedUtterance],
@@ -700,7 +695,7 @@ function HathFreeDeskApp() {
     (text: string) => {
       triggerHaptic('tap');
       runParsedUtterance(text, {
-        sourceLabel: 'Typed Hinglish',
+        sourceLabel: STR.app.sourceTyped,
       });
     },
     [runParsedUtterance],
@@ -718,7 +713,7 @@ function HathFreeDeskApp() {
       persistStore({ ...store, draftSkus: last.draftSkus });
     }
     triggerHaptic('warning');
-    setStatusBanner(`Undone: ${last.label}`);
+    setStatusBanner(STR.app.undone(last.label));
   }, [clearTimersAndSpeech, persistStore, store, undoStack]);
 
   const handleResetDemo = useCallback(async () => {
@@ -736,15 +731,12 @@ function HathFreeDeskApp() {
     setTranscriptSource(null);
     setUndoStack([]);
     setSheetToast(null);
+    setUnsentBillId(null);
     demoClipIndexRef.current = 0;
     setActiveTab('workbench');
     triggerHaptic('tap');
-    setStatusBanner('Demo reset — all seeded stock, memory, and queue restored.');
+    setStatusBanner(STR.app.resetDone);
   }, [clearTimersAndSpeech, stopRecordingHardware]);
-
-  const handleMicPillPress = useCallback(() => {
-    void handlePushToTalkPress();
-  }, [handlePushToTalkPress]);
 
   const handleConfirmBill = useCallback((): ActiveBill | null => {
     clearTimersAndSpeech();
@@ -762,7 +754,7 @@ function HathFreeDeskApp() {
     if (!result.alreadyConfirmed) {
       playSpokenConfirmation(
         `Bill confirm ho gaya. ${formatRs(result.bill.totalPaise)}.`,
-        `Confirmed ${result.bill.customerName} — stock deducted once.`,
+        STR.app.confirmed(result.bill.customerName),
       );
     }
     return result.bill;
@@ -842,22 +834,22 @@ function HathFreeDeskApp() {
             storeName={store.storeName}
             todayPaidPaise={store.todayPaidPaise}
             todayBaakiPaise={store.todayBaakiPaise}
-            isRecording={isRecording}
-            recordingSeconds={recordingSeconds}
             upiId={store.upiId}
             activeTab={activeTab}
             draftSkuCount={store.draftSkus.length}
+            panel={settingsPanel}
             kpiRef={kpiRef}
             catalogTabRef={catalogTabRef}
+            onChangePanel={setSettingsPanel}
             onSelectTab={(tab) => {
               flushPendingTranscription();
               setTourVisible(false);
+              setSettingsPanel(null);
               triggerHaptic('tap');
               setActiveTab(tab);
             }}
             onUpdateUpiId={(nextUpi) => persistStore({ ...store, upiId: nextUpi })}
             onResetDemo={() => void handleResetDemo()}
-            onMicPillPress={handleMicPillPress}
             onStartTour={() => {
               clearTimersAndSpeech();
               setBillSheetVisible(false);
@@ -865,7 +857,25 @@ function HathFreeDeskApp() {
               setTourStep(0);
               setTourVisible(true);
             }}
-          />
+          >
+            <StationBoard
+              bill={activeBill}
+              unsentBillId={unsentBillId}
+              isRecording={isRecording}
+              isStreaming={isStreaming}
+              recordingSeconds={recordingSeconds}
+              isSpeaking={isSpeakingConfirmation}
+              canUndo={undoStack.length > 0}
+              message={statusBanner}
+              sourceLabel={transcriptSource}
+              onTalk={() => void handlePushToTalkPress()}
+              onUndo={handleUndoLastAction}
+              onOpenBill={() => {
+                clearTimersAndSpeech();
+                setBillSheetVisible(true);
+              }}
+            />
+          </Header>
 
           {/* Optional feature-flag strip (visible only when enabled via env) */}
           {(FEATURE_FLAGS.ENABLE_BLUETOOTH_TRIGGER ||
@@ -885,13 +895,10 @@ function HathFreeDeskApp() {
               segments={segments}
               visibleWordLimit={visibleWordLimit}
               transcriptSource={transcriptSource}
-              statusBanner={statusBanner}
               isRecording={isRecording}
               isStreaming={isStreaming}
               recordingSeconds={recordingSeconds}
-              isSpeakingConfirmation={isSpeakingConfirmation}
-              canUndo={undoStack.length > 0}
-              activeBill={activeBill}
+              hasOpenDraft={Boolean(activeBill && !activeBill.confirmed)}
               draftSkuCount={store.draftSkus.length}
               queueRef={queueRef}
               dockRef={dockRef}
@@ -899,11 +906,6 @@ function HathFreeDeskApp() {
               onPushToTalkPress={() => void handlePushToTalkPress()}
               onSubmitTypedText={handleTypedSubmit}
               onTriggerDemoClip={handleTriggerDemoClip}
-              onUndoLastAction={handleUndoLastAction}
-              onReopenBill={() => {
-                clearTimersAndSpeech();
-                setBillSheetVisible(true);
-              }}
               onJumpToInventory={() => {
                 clearTimersAndSpeech();
                 setActiveTab('inventory');
@@ -939,6 +941,14 @@ function HathFreeDeskApp() {
             visibleWordLimit={visibleWordLimit}
             sheetToast={sheetToast}
             stockShortages={activeBill ? getBillStockShortages(store.catalog, activeBill) : {}}
+            sendFailed={Boolean(activeBill && activeBill.billId === unsentBillId)}
+            onSendResult={(billId, opened) => setUnsentBillId(opened ? null : billId)}
+            onEditUpi={() => {
+              clearTimersAndSpeech();
+              setSheetToast(null);
+              setBillSheetVisible(false);
+              setSettingsPanel('upi');
+            }}
             onClose={() => {
               clearTimersAndSpeech();
               setSheetToast(null);
@@ -947,7 +957,7 @@ function HathFreeDeskApp() {
             onVoiceUndoMicPress={() => void handlePushToTalkPress()}
             onQuickVoiceCommand={(cmd) => {
               triggerHaptic('tap');
-              runParsedUtterance(cmd, { sourceLabel: 'Voice Fix' });
+              runParsedUtterance(cmd, { sourceLabel: STR.app.sourceVoiceFix });
             }}
             onToggleOutOfStock={(lineId) => {
               clearTimersAndSpeech();
@@ -984,7 +994,24 @@ function HathFreeDeskApp() {
   );
 }
 
+// Render with the system font if the bundled faces have not arrived by now.
+const FONT_WAIT_MS = 3000;
+
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+  const [fontWaitOver, setFontWaitOver] = useState(false);
+
+  useEffect(() => {
+    // Without this the browser fakes extra bold on top of the real bold faces.
+    if (Platform.OS === 'web') {
+      document.documentElement.style.setProperty('font-synthesis', 'none');
+    }
+    const timer = setTimeout(() => setFontWaitOver(true), FONT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!fontsLoaded && !fontError && !fontWaitOver) return null;
+
   return (
     <SafeAreaProvider>
       <HathFreeDeskApp />
@@ -995,12 +1022,13 @@ export default function App() {
 const styles = StyleSheet.create({
   webBackdrop: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? COLORS.webBackdrop : COLORS.brandBar,
+    backgroundColor: Platform.OS === 'web' ? COLORS.webBackdrop : COLORS.boardBlack,
     alignItems: 'center',
   },
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    // Black behind the status bar, so the app bar runs to the top edge.
+    backgroundColor: COLORS.boardBlack,
     maxWidth: Platform.OS === 'web' ? 440 : undefined,
     width: '100%',
     overflow: 'hidden',
@@ -1009,6 +1037,7 @@ const styles = StyleSheet.create({
   shellInner: {
     flex: 1,
     position: 'relative',
+    backgroundColor: COLORS.ground,
   },
   flagStrip: {
     backgroundColor: COLORS.surfaceSubtle,
@@ -1018,8 +1047,8 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.hairline,
   },
   flagText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...FONT.semi,
+    fontSize: 16,
     color: COLORS.inkSecondary,
   },
 });

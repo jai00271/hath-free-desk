@@ -29,7 +29,10 @@ export type IconName =
   | 'chevron-right'
   | 'help'
   | 'keyboard'
-  | 'arrow-right';
+  | 'arrow-right'
+  | 'more'
+  | 'pencil'
+  | 'alert';
 
 interface IconProps {
   name: IconName;
@@ -265,6 +268,29 @@ export function Icon({
         <Svg width={size} height={size} viewBox="0 0 24 24">
           <Line x1="5" y1="12" x2="19" y2="12" {...common} />
           <Polyline points="12 5 19 12 12 19" {...common} />
+        </Svg>
+      );
+    case 'more':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx="12" cy="5" r="2" fill={color} stroke="none" />
+          <Circle cx="12" cy="12" r="2" fill={color} stroke="none" />
+          <Circle cx="12" cy="19" r="2" fill={color} stroke="none" />
+        </Svg>
+      );
+    case 'pencil':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" {...common} />
+          <Line x1="12" y1="21" x2="21" y2="21" {...common} />
+        </Svg>
+      );
+    case 'alert':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" {...common} />
+          <Line x1="12" y1="9" x2="12" y2="13" {...common} />
+          <Line x1="12" y1="17" x2="12.01" y2="17" {...common} />
         </Svg>
       );
   }

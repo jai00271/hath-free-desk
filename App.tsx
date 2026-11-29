@@ -54,7 +54,7 @@ import {
   transcribeAudio,
 } from './src/voice/transcribeAdapter';
 import {
-  speakConfirmation,
+  speakConfirmationCapped,
   stopAllSpeech,
   triggerHaptic,
 } from './src/voice/speechFeedback';
@@ -104,7 +104,7 @@ function HathFreeDeskApp() {
   const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pendingFinishRef = useRef<(() => void) | null>(null);
   const sheetOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelConfirmRef = useRef<(() => void) | null>(null);
   const recordTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordCapRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isRecordingRef = useRef(false);
@@ -137,10 +137,8 @@ function HathFreeDeskApp() {
       clearTimeout(sheetOpenTimerRef.current);
       sheetOpenTimerRef.current = null;
     }
-    if (confirmTimerRef.current) {
-      clearTimeout(confirmTimerRef.current);
-      confirmTimerRef.current = null;
-    }
+    cancelConfirmRef.current?.();
+    cancelConfirmRef.current = null;
     stopAllSpeech();
     setIsSpeakingConfirmation(false);
     setIsStreaming(false);
@@ -212,26 +210,18 @@ function HathFreeDeskApp() {
 
   const playSpokenConfirmation = useCallback(
     (spokenText: string, bannerText: string) => {
-      // Stop mic before any 3s spoken confirmation
+      // Stop mic before any spoken confirmation
       if (isRecordingRef.current) {
         void stopRecordingHardware();
       }
-      stopAllSpeech();
-      if (confirmTimerRef.current) {
-        clearTimeout(confirmTimerRef.current);
-      }
+      cancelConfirmRef.current?.();
       setStatusBanner(bannerText);
       setIsSpeakingConfirmation(true);
 
-      speakConfirmation(spokenText, () => {
+      cancelConfirmRef.current = speakConfirmationCapped(spokenText, () => {
         setIsSpeakingConfirmation(false);
+        cancelConfirmRef.current = null;
       });
-
-      confirmTimerRef.current = setTimeout(() => {
-        stopAllSpeech();
-        setIsSpeakingConfirmation(false);
-        confirmTimerRef.current = null;
-      }, 3200);
     },
     [stopRecordingHardware],
   );

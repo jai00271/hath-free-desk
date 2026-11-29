@@ -8,7 +8,7 @@ Read and follow [`AGENTS.md`](./AGENTS.md) as the single source of truth for **H
 3. **Enforce core invariants from `AGENTS.md`:**
    - 100% deterministic billing/stock/udhaar math in code (never LLM math).
    - Push-to-Talk / Bluetooth button trigger only (never always-recording).
-   - 3-second spoken confirmation + reversible Voice Undo for mutations.
+   - Spoken (≤6 s) confirmation + reversible Voice Undo for mutations.
    - ₹0 Meta API fees (`wa.me` deep links + `upi://pay` QR codes).
    - Draft SKUs ("Add photo later") publishable once a photo is attached.
 4. **Update [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md)** when claiming a task, modifying shared contracts, or finishing a PR.

@@ -15,7 +15,7 @@ We are building **Hath-Free Desk** for the **Scaler × Wispr Flow Hackathon ("In
 - Lets the owner speak hands-free mid-task (triggered via a ₹300 Bluetooth neckband button or on-screen Push-to-Talk — **never always-recording**), filtering out off-topic workshop banter in real time.
 - Applies **Shop Shorthand Memory** (local customer/item nicknames).
 - Runs **100% deterministic billing/stock/udhaar math** (**never LLM math**).
-- Plays a **3-second spoken confirmation** with **instant Voice Undo**.
+- Plays a **spoken confirmation (up to 6 seconds)** with **instant Voice Undo**.
 - Generates a polite **Hinglish WhatsApp bill (`wa.me`)** + **scannable UPI QR (`upi://pay`)** sent from the owner's own number at **₹0 Meta API fees**.
 - Lets owners dictate new items as **Draft SKUs** (*"Add photo later"*) and publish them once a photo is attached.
 
@@ -27,7 +27,7 @@ Every agent MUST enforce these rules across all PRs:
 
 1. **Deterministic Math Only:** Never delegate totals, line-item math, taxes, discounts, stock decrements, or udhaar ledger updates to an LLM. LLMs extract structured intent/entities; pure deterministic code computes and validates all numbers (prefer integer paise or fixed-precision arithmetic to avoid floating-point drift).
 2. **Explicit Push-to-Talk Only:** Audio capture must only activate on explicit user trigger (Bluetooth media/button event or on-screen Push-to-Talk). Never implement always-on background mic recording.
-3. **Reversible State Mutations:** Every voice-triggered mutation (adding to bill, updating udhaar, adjusting stock, creating a draft SKU) must produce an undoable action snapshot for instant **Voice Undo** during/after the 3-second spoken confirmation window.
+3. **Reversible State Mutations:** Every voice-triggered mutation (adding to bill, updating udhaar, adjusting stock, creating a draft SKU) must produce an undoable action snapshot for instant **Voice Undo** during/after the spoken confirmation window.
 4. **Zero-Fee Output Channels:** WhatsApp billing must use standard `wa.me` deep links (pre-filled polite Hinglish text from the owner's own number) and UPI QR must use standard `upi://pay` URIs — do not introduce paid WhatsApp Business / Meta Cloud API dependencies.
 5. **Banter Resilience:** Voice parsing must distinguish actionable shop commands/orders from casual Hinglish/regional workshop banter without mutating shop state on off-topic speech.
 6. **No Secrets in Git:** Never commit `.env`, API keys, tokens, or credentials. Document required env vars in `.env.example`.

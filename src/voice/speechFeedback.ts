@@ -62,6 +62,30 @@ export function speakConfirmation(text: string, onDone?: () => void): void {
   }
 }
 
+// Hard maximum for a spoken confirmation; normally speech ends on its own first.
+export const CONFIRMATION_MAX_MS = 6000;
+
+// Speaks a confirmation and calls onEnd exactly once: when speech finishes, or at the cap
+// (which stops speech). Returns a cancel function that clears the cap timer.
+export function speakConfirmationCapped(text: string, onEnd: () => void): () => void {
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    onEnd();
+  };
+  const timer = setTimeout(() => {
+    stopAllSpeech();
+    end();
+  }, CONFIRMATION_MAX_MS);
+  speakConfirmation(text, end);
+  return () => {
+    ended = true;
+    clearTimeout(timer);
+  };
+}
+
 export function triggerHaptic(kind: 'tap' | 'record' | 'success' | 'warning'): void {
   if (Platform.OS === 'web') return;
   try {

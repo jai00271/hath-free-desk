@@ -16,8 +16,8 @@ Always treat `AGENTS.md` in the repository root as the authoritative project gui
 - **Draft SKUs:** Support voice-dictated Draft SKUs ("Add photo later") that publish once a photo is attached.
 
 ## Multi-Agent Coordination (Antigravity + Claude Code + Cursor)
-1. Check `docs/AGENT_BOARD.md` before modifying files to avoid conflicts with other agents.
-2. Work on a dedicated branch (`<type>/<dev>-cursor/<scope>`) and open focused PRs against `main`.
+1. Run `git pull --rebase origin main` and check `docs/AGENT_BOARD.md` before modifying files to avoid conflicts with other agents.
+2. Work directly on `main` and push focused commits after `npm run typecheck && npm test` pass (no separate PRs required during the hackathon).
 3. Do not refactor unrelated modules claimed by other agents.
-4. Update `docs/AGENT_BOARD.md` with your active claim, contract changes, and handoff notes.
+4. Update `docs/AGENT_BOARD.md` with contract changes and handoff notes.
 5. Never commit `.env` files or API keys.

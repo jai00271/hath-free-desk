@@ -41,26 +41,21 @@ Because **Antigravity**, **Claude Code**, **Cursor**, and human teammates work o
 ### Before Starting Any Task
 1. Sync with `main`:
    ```bash
-   git fetch origin
-   git checkout main && git pull --ff-only origin main
+   git pull --rebase origin main
    ```
 2. Check [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md) for active claims, locked files, and recent handoff notes.
-3. **Claim your slice** in `docs/AGENT_BOARD.md` before writing code — list your contributor/agent tag, branch name, and the directories/files you own.
-4. **Create a feature branch** — do not push work-in-progress directly to `main`:
-   - Naming convention: `<type>/<owner>-<agent>/<short-scope>`
-   - Examples: `feat/jai-antigravity/voice-queue`, `feat/rohit-claude/billing-engine`, `feat/gaurav-cursor/upi-qr-ui`
+3. **Work directly on `main`** (hackathon fast-iteration workflow — no separate feature branches or pull requests). Claim your files in `docs/AGENT_BOARD.md` if teammates are editing concurrently.
 
 ### Avoiding Merge Conflicts
 - **Respect module boundaries:** Do not opportunistically refactor or reformat files owned by another active task on `docs/AGENT_BOARD.md`.
-- **Contract-first changes:** If you must change shared types, DB schemas, or API contracts, coordinate via `docs/AGENT_BOARD.md` (Decisions Log) and keep contract PRs small and merged quickly.
-- **Keep PRs focused and small:** One logical feature or fix per PR.
-- **Conventional Commits:** Use `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` prefixes.
+- **Contract-first changes:** If you must change shared types, DB schemas, or API contracts, coordinate via `docs/AGENT_BOARD.md` (Decisions Log).
+- **Keep commits focused and small:** Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 
-### Before Opening a PR / Handing Off
-1. Run the project's typecheck, linter, and unit tests (especially deterministic billing/stock/udhaar tests).
-2. Rebase or merge latest `main` to resolve conflicts cleanly.
-3. Update [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md) with completion status and any handoff notes for other agents.
-4. Fill out the PR template (`.github/pull_request_template.md`).
+### Before Pushing to `main`
+1. Run `npm run typecheck` and `npm test` (especially deterministic billing/stock/udhaar tests).
+2. Run `git pull --rebase origin main` so your commit lands cleanly on top of teammates' pushes.
+3. Push directly to `origin main` (and run `npm run deploy:pages` when updating the live web preview).
+4. Update [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md) with any handoff notes for other agents.
 
 ---
 

@@ -3,8 +3,8 @@
 Read and follow [`AGENTS.md`](./AGENTS.md) as the single source of truth for **Hath-Free Desk** (Scaler × Wispr Flow Hackathon — Small Business track).
 
 ## Quick Checklist for Claude / Claude Code
-1. **Sync & Coordinate first:** Run `git fetch origin && git status` and read [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md) before editing code so you don't collide with Antigravity, Cursor, or teammates.
-2. **Use feature branches:** Never commit feature work directly to `main`. Use `<type>/<dev>-claude/<scope>` (e.g., `feat/rohit-claude/billing-engine`).
+1. **Sync & Coordinate first:** Run `git pull --rebase origin main` and check [`docs/AGENT_BOARD.md`](./docs/AGENT_BOARD.md) before editing code so you don't collide with Antigravity, Cursor, or teammates.
+2. **Push directly to `main`:** Hackathon workflow — work directly on `main` (no separate feature branches or PRs). Run `npm run typecheck && npm test` before pushing.
 3. **Enforce core invariants from `AGENTS.md`:**
    - 100% deterministic billing/stock/udhaar math in code (never LLM math).
    - Push-to-Talk / Bluetooth button trigger only (never always-recording).

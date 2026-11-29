@@ -100,9 +100,10 @@ export function Header({
               styles.privacyText,
               isRecording ? styles.privacyTextLive : styles.privacyTextOff,
             ]}
+            numberOfLines={1}
           >
             {isRecording
-              ? `Mic Live (${recordingSeconds}s / 10s)`
+              ? `Mic Live (${recordingSeconds}s/10s)`
               : 'Mic Off - Tap to Talk'}
           </Text>
         </Pressable>
@@ -225,17 +226,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    flexWrap: 'wrap',
   },
   privacyPill: {
     minHeight: SIZES.minTarget,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     borderRadius: SIZES.radiusPill,
     borderWidth: 2,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexGrow: 1,
+    gap: 5,
+    flex: 1,
   },
   privacyPillOff: {
     backgroundColor: COLORS.successSoft,
@@ -246,8 +246,9 @@ const styles = StyleSheet.create({
     borderColor: COLORS.dangerDark,
   },
   privacyText: {
-    fontSize: TYPE.label,
+    fontSize: 15,
     fontWeight: '800',
+    flexShrink: 1,
   },
   privacyTextOff: {
     color: COLORS.successDark,
@@ -257,20 +258,21 @@ const styles = StyleSheet.create({
   },
   upiBtn: {
     minHeight: SIZES.minTarget,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: SIZES.radius,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.bg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    maxWidth: 185,
+    gap: 5,
+    maxWidth: 132,
   },
   upiBtnText: {
-    fontSize: TYPE.badge,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.ink,
+    flexShrink: 1,
   },
   upiEditorRow: {
     flexDirection: 'row',

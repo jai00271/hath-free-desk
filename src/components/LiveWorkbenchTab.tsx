@@ -120,7 +120,7 @@ export function LiveWorkbenchTab({
                 </View>
               </View>
 
-              <Text style={styles.queueQuote} numberOfLines={2}>
+              <Text style={styles.queueQuote} numberOfLines={1}>
                 "{card.transcript}"
               </Text>
 
@@ -277,7 +277,7 @@ export function LiveWorkbenchTab({
               ]}
             >
               <Text style={styles.clipBtnText} numberOfLines={2}>
-                {clip.label}
+                {clip.shortLabel}
               </Text>
             </Pressable>
           ))}

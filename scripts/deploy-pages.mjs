@@ -24,7 +24,6 @@ function readGitConfig(key, fallback) {
 const repoUrl = readGitConfig('remote.origin.url', 'https://github.com/jai00271/hath-free-desk.git');
 const gitName = readGitConfig('user.name', 'Hath-Free Desk Deploy');
 const gitEmail = readGitConfig('user.email', 'deploy@hath-free-desk.local');
-const localCredHelper = readGitConfig('credential.helper', '');
 
 run('npx expo export --platform web', process.cwd(), { EXPO_BASE_URL: BASE_URL });
 
@@ -34,16 +33,15 @@ writeFileSync(resolve(distDir, '.nojekyll'), '');
 const distGit = resolve(distDir, '.git');
 if (existsSync(distGit)) rmSync(distGit, { recursive: true, force: true });
 
-run('git init -b gh-pages', distDir);
-run(`git config user.name "${gitName}"`, distDir);
-run(`git config user.email "${gitEmail}"`, distDir);
-if (localCredHelper) {
-  run('git config credential.helper ""', distDir);
-  run(`git config --add credential.helper "${localCredHelper}"`, distDir);
+// Push with the caller's own git credential config (osxkeychain, `gh auth setup-git`, etc.).
+try {
+  run('git init -b gh-pages', distDir);
+  run(`git config user.name "${gitName}"`, distDir);
+  run(`git config user.email "${gitEmail}"`, distDir);
+  run('git add -A', distDir);
+  run('git commit -m "chore: deploy Hath-Free Desk web preview to GitHub Pages"', distDir);
+  run(`git push --force ${repoUrl} gh-pages:gh-pages`, distDir);
+} finally {
+  rmSync(distGit, { recursive: true, force: true });
 }
-run('git add -A', distDir);
-run('git commit -m "chore: deploy Hath-Free Desk web preview to GitHub Pages"', distDir);
-run(`git push --force ${repoUrl} gh-pages:gh-pages`, distDir);
-
-rmSync(distGit, { recursive: true, force: true });
 console.log('\nDeployed to https://jai00271.github.io/hath-free-desk/');

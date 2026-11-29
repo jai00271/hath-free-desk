@@ -79,3 +79,6 @@ desktop.ini
 **/.impeccable/live/deferred-svelte-component-accepts.json
 **/.impeccable/live/*.png
 # impeccable-ignore-end
+
+# Graft local code-search cache (contains machine-local paths)
+/graft/

@@ -1,0 +1,23 @@
+---
+description: Core product context, engineering invariants, and multi-agent collaboration workflow for Hath-Free Desk
+alwaysApply: true
+---
+
+# Hath-Free Desk — Cursor Rules
+
+Always treat `AGENTS.md` in the repository root as the authoritative project guide and check `docs/AGENT_BOARD.md` before starting work.
+
+## Core Invariants
+- **Deterministic Math Only:** Billing, stock, and udhaar math MUST be implemented in pure deterministic code (never LLM-computed).
+- **Push-to-Talk Only:** Audio capture activates strictly via Bluetooth neckband button or on-screen Push-to-Talk — never always-recording.
+- **Banter Filtering & Shorthand Memory:** Filter off-topic Hinglish/regional workshop banter and resolve local shop nicknames consistently.
+- **Spoken Confirmation + Voice Undo:** Every voice-driven state change must support a 3-second spoken confirmation and instant Voice Undo.
+- **₹0 API Channels:** Output polite Hinglish bills via `wa.me` links and scannable `upi://pay` QR codes.
+- **Draft SKUs:** Support voice-dictated Draft SKUs ("Add photo later") that publish once a photo is attached.
+
+## Multi-Agent Coordination (Antigravity + Claude Code + Cursor)
+1. Check `docs/AGENT_BOARD.md` before modifying files to avoid conflicts with other agents.
+2. Work on a dedicated branch (`<type>/<dev>-cursor/<scope>`) and open focused PRs against `main`.
+3. Do not refactor unrelated modules claimed by other agents.
+4. Update `docs/AGENT_BOARD.md` with your active claim, contract changes, and handoff notes.
+5. Never commit `.env` files or API keys.

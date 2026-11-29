@@ -73,3 +73,41 @@ describe('speakConfirmation — single spoken confirmation', () => {
     assert.equal(doneCount, 1);
   });
 });
+
+describe('speakConfirmationCapped — cutoff is a 6 s safety cap', async () => {
+  const { mock } = await import('node:test');
+  const { speakConfirmationCapped, CONFIRMATION_MAX_MS } = await import('../src/voice/speechFeedback.ts');
+
+  beforeEach(() => {
+    speech.calls.length = 0;
+    speech.stops = 0;
+    mock.timers.enable({ apis: ['setTimeout'] });
+  });
+
+  it('caps at 6000 ms', () => {
+    assert.equal(CONFIRMATION_MAX_MS, 6000);
+    let ended = 0;
+    speakConfirmationCapped('Ritu ji, total Rs 820.00, ₹820.00 Baaki.', () => ended++);
+    const stopsAfterStart = speech.stops;
+    mock.timers.tick(5999);
+    assert.equal(ended, 0, 'must not cut off before 6 s');
+    assert.equal(speech.stops, stopsAfterStart);
+    mock.timers.tick(1);
+    assert.equal(ended, 1);
+    assert.equal(speech.stops, stopsAfterStart + 1, 'cap stops speech');
+    mock.timers.reset();
+  });
+
+  it('ends as soon as speech finishes, without waiting for the cap', () => {
+    let ended = 0;
+    speakConfirmationCapped('Ritu ji, total Rs 820.00', () => ended++);
+    const stopsAfterStart = speech.stops;
+    mock.timers.tick(4000);
+    speech.calls[0].options.onDone();
+    assert.equal(ended, 1, 'speaking state cleared on natural finish');
+    mock.timers.tick(10000);
+    assert.equal(ended, 1, 'cap timer cleared');
+    assert.equal(speech.stops, stopsAfterStart, 'no cutoff after natural finish');
+    mock.timers.reset();
+  });
+});

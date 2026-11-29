@@ -11,7 +11,7 @@ Always treat `AGENTS.md` in the repository root as the authoritative project gui
 - **Deterministic Math Only:** Billing, stock, and udhaar math MUST be implemented in pure deterministic code (never LLM-computed).
 - **Push-to-Talk Only:** Audio capture activates strictly via Bluetooth neckband button or on-screen Push-to-Talk — never always-recording.
 - **Banter Filtering & Shorthand Memory:** Filter off-topic Hinglish/regional workshop banter and resolve local shop nicknames consistently.
-- **Spoken Confirmation + Voice Undo:** Every voice-driven state change must support a 3-second spoken confirmation and instant Voice Undo.
+- **Spoken Confirmation + Voice Undo:** Every voice-driven state change must support a spoken (≤6 s) confirmation and instant Voice Undo.
 - **₹0 API Channels:** Output polite Hinglish bills via `wa.me` links and scannable `upi://pay` QR codes.
 - **Draft SKUs:** Support voice-dictated Draft SKUs ("Add photo later") that publish once a photo is attached.
 

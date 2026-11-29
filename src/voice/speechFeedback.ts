@@ -2,7 +2,12 @@ import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import * as Haptics from 'expo-haptics';
 
+// Bumped on every stop so callbacks from a cancelled utterance know they are stale.
+// (On web, cancel() surfaces as onError with no usable error code.)
+let speechGeneration = 0;
+
 export function stopAllSpeech(): void {
+  speechGeneration += 1;
   try {
     Speech.stop();
   } catch {
@@ -16,24 +21,39 @@ export function speakConfirmation(text: string, onDone?: () => void): void {
     onDone?.();
     return;
   }
+  const generation = speechGeneration;
+  const isCurrent = () => generation === speechGeneration;
+  const done = () => {
+    if (isCurrent()) onDone?.();
+  };
+  let started = false;
   try {
     Speech.speak(text, {
       language: 'hi-IN',
       rate: 1.0,
       pitch: 1.0,
-      onDone: () => onDone?.(),
-      onStopped: () => onDone?.(),
+      onStart: () => {
+        started = true;
+      },
+      onDone: done,
+      onStopped: done,
       onError: () => {
+        // Fall back to en-IN only when hi-IN genuinely failed to start,
+        // never after we cancelled it (cutoff timer, new confirmation, etc.).
+        if (started || !isCurrent()) {
+          done();
+          return;
+        }
         try {
           Speech.speak(text, {
             language: 'en-IN',
             rate: 1.0,
-            onDone: () => onDone?.(),
-            onStopped: () => onDone?.(),
-            onError: () => onDone?.(),
+            onDone: done,
+            onStopped: done,
+            onError: done,
           });
         } catch {
-          onDone?.();
+          done();
         }
       },
     });

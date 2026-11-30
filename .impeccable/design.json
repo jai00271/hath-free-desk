@@ -1,0 +1,736 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T16:28:13Z",
+  "title": "Design System: Hath-Free Desk",
+  "extensions": {
+    "colorMeta": {
+      "board-yellow": {
+        "role": "primary",
+        "displayName": "Board Yellow",
+        "canonical": "#FFC20E",
+        "tonalRamp": [
+          "oklch(15.0% 0.062 85.3)",
+          "oklch(26.4% 0.116 85.3)",
+          "oklch(37.9% 0.151 85.3)",
+          "oklch(49.3% 0.169 85.3)",
+          "oklch(60.7% 0.169 85.3)",
+          "oklch(72.1% 0.151 85.3)",
+          "oklch(83.6% 0.116 85.3)",
+          "oklch(95.0% 0.062 85.3)"
+        ]
+      },
+      "slate": {
+        "role": "primary",
+        "displayName": "Logo Slate",
+        "canonical": "#1F2E34",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 224.6)",
+          "oklch(26.4% 0.015 224.6)",
+          "oklch(37.9% 0.020 224.6)",
+          "oklch(49.3% 0.023 224.6)",
+          "oklch(60.7% 0.023 224.6)",
+          "oklch(72.1% 0.020 224.6)",
+          "oklch(83.6% 0.015 224.6)",
+          "oklch(95.0% 0.008 224.6)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Counter Grey",
+        "canonical": "#EDEFF2",
+        "tonalRamp": [
+          "oklch(15.0% 0.002 258.3)",
+          "oklch(26.4% 0.003 258.3)",
+          "oklch(37.9% 0.004 258.3)",
+          "oklch(49.3% 0.005 258.3)",
+          "oklch(60.7% 0.005 258.3)",
+          "oklch(72.1% 0.004 258.3)",
+          "oklch(83.6% 0.003 258.3)",
+          "oklch(95.0% 0.002 258.3)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0.0)",
+          "oklch(26.4% 0.000 0.0)",
+          "oklch(37.9% 0.000 0.0)",
+          "oklch(49.3% 0.000 0.0)",
+          "oklch(60.7% 0.000 0.0)",
+          "oklch(72.1% 0.000 0.0)",
+          "oklch(83.6% 0.000 0.0)",
+          "oklch(95.0% 0.000 0.0)"
+        ]
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Quiet Grey",
+        "canonical": "#F5F6F8",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 264.5)",
+          "oklch(26.4% 0.002 264.5)",
+          "oklch(37.9% 0.003 264.5)",
+          "oklch(49.3% 0.003 264.5)",
+          "oklch(60.7% 0.003 264.5)",
+          "oklch(72.1% 0.003 264.5)",
+          "oklch(83.6% 0.002 264.5)",
+          "oklch(95.0% 0.001 264.5)"
+        ]
+      },
+      "primary-soft": {
+        "role": "neutral",
+        "displayName": "Chip Grey",
+        "canonical": "#F1F2F4",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 264.5)",
+          "oklch(26.4% 0.002 264.5)",
+          "oklch(37.9% 0.003 264.5)",
+          "oklch(49.3% 0.003 264.5)",
+          "oklch(60.7% 0.003 264.5)",
+          "oklch(72.1% 0.003 264.5)",
+          "oklch(83.6% 0.002 264.5)",
+          "oklch(95.0% 0.001 264.5)"
+        ]
+      },
+      "muted-text": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#4A4F57",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 259.8)",
+          "oklch(26.4% 0.010 259.8)",
+          "oklch(37.9% 0.013 259.8)",
+          "oklch(49.3% 0.015 259.8)",
+          "oklch(60.7% 0.015 259.8)",
+          "oklch(72.1% 0.013 259.8)",
+          "oklch(83.6% 0.010 259.8)",
+          "oklch(95.0% 0.005 259.8)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D3D7DD",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 258.3)",
+          "oklch(26.4% 0.006 258.3)",
+          "oklch(37.9% 0.008 258.3)",
+          "oklch(49.3% 0.009 258.3)",
+          "oklch(60.7% 0.009 258.3)",
+          "oklch(72.1% 0.008 258.3)",
+          "oklch(83.6% 0.006 258.3)",
+          "oklch(95.0% 0.003 258.3)"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#C9CDD3",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 258.3)",
+          "oklch(26.4% 0.006 258.3)",
+          "oklch(37.9% 0.008 258.3)",
+          "oklch(49.3% 0.009 258.3)",
+          "oklch(60.7% 0.009 258.3)",
+          "oklch(72.1% 0.008 258.3)",
+          "oklch(83.6% 0.006 258.3)",
+          "oklch(95.0% 0.003 258.3)"
+        ]
+      },
+      "signal-red": {
+        "role": "secondary",
+        "displayName": "Signal Red",
+        "canonical": "#BE1E17",
+        "tonalRamp": [
+          "oklch(15.0% 0.070 28.9)",
+          "oklch(26.4% 0.131 28.9)",
+          "oklch(37.9% 0.172 28.9)",
+          "oklch(49.3% 0.192 28.9)",
+          "oklch(60.7% 0.192 28.9)",
+          "oklch(72.1% 0.172 28.9)",
+          "oklch(83.6% 0.131 28.9)",
+          "oklch(95.0% 0.070 28.9)"
+        ]
+      },
+      "signal-green": {
+        "role": "secondary",
+        "displayName": "Signal Green",
+        "canonical": "#0A7438",
+        "tonalRamp": [
+          "oklch(15.0% 0.046 151.1)",
+          "oklch(26.4% 0.086 151.1)",
+          "oklch(37.9% 0.113 151.1)",
+          "oklch(49.3% 0.126 151.1)",
+          "oklch(60.7% 0.126 151.1)",
+          "oklch(72.1% 0.113 151.1)",
+          "oklch(83.6% 0.086 151.1)",
+          "oklch(95.0% 0.046 151.1)"
+        ]
+      },
+      "success-soft": {
+        "role": "secondary",
+        "displayName": "Paid Wash",
+        "canonical": "#E9F5EE",
+        "tonalRamp": [
+          "oklch(15.0% 0.006 160.6)",
+          "oklch(26.4% 0.011 160.6)",
+          "oklch(37.9% 0.014 160.6)",
+          "oklch(49.3% 0.015 160.6)",
+          "oklch(60.7% 0.015 160.6)",
+          "oklch(72.1% 0.014 160.6)",
+          "oklch(83.6% 0.011 160.6)",
+          "oklch(95.0% 0.006 160.6)"
+        ]
+      },
+      "success-border": {
+        "role": "secondary",
+        "displayName": "Paid Edge",
+        "canonical": "#BFE0CB",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 157.4)",
+          "oklch(26.4% 0.030 157.4)",
+          "oklch(37.9% 0.040 157.4)",
+          "oklch(49.3% 0.045 157.4)",
+          "oklch(60.7% 0.045 157.4)",
+          "oklch(72.1% 0.040 157.4)",
+          "oklch(83.6% 0.030 157.4)",
+          "oklch(95.0% 0.016 157.4)"
+        ]
+      },
+      "memory-blue": {
+        "role": "tertiary",
+        "displayName": "Short-Name Blue",
+        "canonical": "#0B4EA2",
+        "tonalRamp": [
+          "oklch(15.0% 0.054 257.5)",
+          "oklch(26.4% 0.101 257.5)",
+          "oklch(37.9% 0.132 257.5)",
+          "oklch(49.3% 0.148 257.5)",
+          "oklch(60.7% 0.148 257.5)",
+          "oklch(72.1% 0.132 257.5)",
+          "oklch(83.6% 0.101 257.5)",
+          "oklch(95.0% 0.054 257.5)"
+        ]
+      },
+      "memory-blue-soft": {
+        "role": "tertiary",
+        "displayName": "Short-Name Wash",
+        "canonical": "#E4ECF8",
+        "tonalRamp": [
+          "oklch(15.0% 0.007 258.4)",
+          "oklch(26.4% 0.012 258.4)",
+          "oklch(37.9% 0.016 258.4)",
+          "oklch(49.3% 0.018 258.4)",
+          "oklch(60.7% 0.018 258.4)",
+          "oklch(72.1% 0.016 258.4)",
+          "oklch(83.6% 0.012 258.4)",
+          "oklch(95.0% 0.007 258.4)"
+        ]
+      },
+      "warning": {
+        "role": "neutral",
+        "displayName": "Amber Ink",
+        "canonical": "#5A4300",
+        "tonalRamp": [
+          "oklch(15.0% 0.029 86.3)",
+          "oklch(26.4% 0.055 86.3)",
+          "oklch(37.9% 0.072 86.3)",
+          "oklch(49.3% 0.080 86.3)",
+          "oklch(60.7% 0.080 86.3)",
+          "oklch(72.1% 0.072 86.3)",
+          "oklch(83.6% 0.055 86.3)",
+          "oklch(95.0% 0.029 86.3)"
+        ]
+      },
+      "warning-soft": {
+        "role": "neutral",
+        "displayName": "Amber Wash",
+        "canonical": "#FFF4D6",
+        "tonalRamp": [
+          "oklch(15.0% 0.015 90.2)",
+          "oklch(26.4% 0.028 90.2)",
+          "oklch(37.9% 0.036 90.2)",
+          "oklch(49.3% 0.040 90.2)",
+          "oklch(60.7% 0.040 90.2)",
+          "oklch(72.1% 0.036 90.2)",
+          "oklch(83.6% 0.028 90.2)",
+          "oklch(95.0% 0.015 90.2)"
+        ]
+      },
+      "warning-border": {
+        "role": "neutral",
+        "displayName": "Amber Edge",
+        "canonical": "#E2B23A",
+        "tonalRamp": [
+          "oklch(15.0% 0.051 85.9)",
+          "oklch(26.4% 0.096 85.9)",
+          "oklch(37.9% 0.125 85.9)",
+          "oklch(49.3% 0.140 85.9)",
+          "oklch(60.7% 0.140 85.9)",
+          "oklch(72.1% 0.125 85.9)",
+          "oklch(83.6% 0.096 85.9)",
+          "oklch(95.0% 0.051 85.9)"
+        ]
+      },
+      "banter-text": {
+        "role": "neutral",
+        "displayName": "Side-Talk Grey",
+        "canonical": "#5F656D",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 255.6)",
+          "oklch(26.4% 0.010 255.6)",
+          "oklch(37.9% 0.013 255.6)",
+          "oklch(49.3% 0.015 255.6)",
+          "oklch(60.7% 0.015 255.6)",
+          "oklch(72.1% 0.013 255.6)",
+          "oklch(83.6% 0.010 255.6)",
+          "oklch(95.0% 0.005 255.6)"
+        ]
+      },
+      "on-slate-muted": {
+        "role": "neutral",
+        "displayName": "On-Slate Text",
+        "canonical": "#C9D3D7",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 223.5)",
+          "oklch(26.4% 0.008 223.5)",
+          "oklch(37.9% 0.011 223.5)",
+          "oklch(49.3% 0.012 223.5)",
+          "oklch(60.7% 0.012 223.5)",
+          "oklch(72.1% 0.011 223.5)",
+          "oklch(83.6% 0.008 223.5)",
+          "oklch(95.0% 0.004 223.5)"
+        ]
+      },
+      "on-slate-red": {
+        "role": "secondary",
+        "displayName": "On-Slate Due",
+        "canonical": "#FF9A90",
+        "tonalRamp": [
+          "oklch(15.0% 0.044 26.3)",
+          "oklch(26.4% 0.083 26.3)",
+          "oklch(37.9% 0.108 26.3)",
+          "oklch(49.3% 0.121 26.3)",
+          "oklch(60.7% 0.121 26.3)",
+          "oklch(72.1% 0.108 26.3)",
+          "oklch(83.6% 0.083 26.3)",
+          "oklch(95.0% 0.044 26.3)"
+        ]
+      },
+      "whatsapp-bubble": {
+        "role": "neutral",
+        "displayName": "Message Green",
+        "canonical": "#E8F7EA",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 149.4)",
+          "oklch(26.4% 0.016 149.4)",
+          "oklch(37.9% 0.021 149.4)",
+          "oklch(49.3% 0.023 149.4)",
+          "oklch(60.7% 0.023 149.4)",
+          "oklch(72.1% 0.021 149.4)",
+          "oklch(83.6% 0.016 149.4)",
+          "oklch(95.0% 0.008 149.4)"
+        ]
+      },
+      "whatsapp-bubble-border": {
+        "role": "neutral",
+        "displayName": "Message Edge",
+        "canonical": "#CBE7CF",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 149.4)",
+          "oklch(26.4% 0.030 149.4)",
+          "oklch(37.9% 0.039 149.4)",
+          "oklch(49.3% 0.043 149.4)",
+          "oklch(60.7% 0.043 149.4)",
+          "oklch(72.1% 0.039 149.4)",
+          "oklch(83.6% 0.030 149.4)",
+          "oklch(95.0% 0.016 149.4)"
+        ]
+      },
+      "web-backdrop": {
+        "role": "neutral",
+        "displayName": "Desk Backdrop",
+        "canonical": "#DCE3EA",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 248.0)",
+          "oklch(26.4% 0.008 248.0)",
+          "oklch(37.9% 0.011 248.0)",
+          "oklch(49.3% 0.012 248.0)",
+          "oklch(60.7% 0.012 248.0)",
+          "oklch(72.1% 0.011 248.0)",
+          "oklch(83.6% 0.008 248.0)",
+          "oklch(95.0% 0.004 248.0)"
+        ]
+      },
+      "landing-ink": {
+        "role": "neutral",
+        "displayName": "Board Black",
+        "canonical": "#121212",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0.0)",
+          "oklch(26.4% 0.000 0.0)",
+          "oklch(37.9% 0.000 0.0)",
+          "oklch(49.3% 0.000 0.0)",
+          "oklch(60.7% 0.000 0.0)",
+          "oklch(72.1% 0.000 0.0)",
+          "oklch(83.6% 0.000 0.0)",
+          "oklch(95.0% 0.000 0.0)"
+        ]
+      },
+      "slate-line": {
+        "role": "neutral",
+        "displayName": "Slate Rule",
+        "canonical": "#2F424A",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 225.8)",
+          "oklch(26.4% 0.019 225.8)",
+          "oklch(37.9% 0.024 225.8)",
+          "oklch(49.3% 0.027 225.8)",
+          "oklch(60.7% 0.027 225.8)",
+          "oklch(72.1% 0.024 225.8)",
+          "oklch(83.6% 0.019 225.8)",
+          "oklch(95.0% 0.010 225.8)"
+        ]
+      },
+      "slate-chip": {
+        "role": "neutral",
+        "displayName": "Slate Chip",
+        "canonical": "#2E4048",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 227.1)",
+          "oklch(26.4% 0.018 227.1)",
+          "oklch(37.9% 0.024 227.1)",
+          "oklch(49.3% 0.026 227.1)",
+          "oklch(60.7% 0.026 227.1)",
+          "oklch(72.1% 0.024 227.1)",
+          "oklch(83.6% 0.018 227.1)",
+          "oklch(95.0% 0.010 227.1)"
+        ]
+      },
+      "slate-chip-text": {
+        "role": "neutral",
+        "displayName": "Slate Chip Text",
+        "canonical": "#E3E9EC",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 228.9)",
+          "oklch(26.4% 0.005 228.9)",
+          "oklch(37.9% 0.007 228.9)",
+          "oklch(49.3% 0.008 228.9)",
+          "oklch(60.7% 0.008 228.9)",
+          "oklch(72.1% 0.007 228.9)",
+          "oklch(83.6% 0.005 228.9)",
+          "oklch(95.0% 0.003 228.9)"
+        ]
+      },
+      "on-slate-struck": {
+        "role": "neutral",
+        "displayName": "On-Slate Struck Text",
+        "canonical": "#8FA0A7",
+        "tonalRamp": [
+          "oklch(15.0% 0.008 224.4)",
+          "oklch(26.4% 0.015 224.4)",
+          "oklch(37.9% 0.019 224.4)",
+          "oklch(49.3% 0.022 224.4)",
+          "oklch(60.7% 0.022 224.4)",
+          "oklch(72.1% 0.019 224.4)",
+          "oklch(83.6% 0.015 224.4)",
+          "oklch(95.0% 0.008 224.4)"
+        ]
+      },
+      "on-slate-strike": {
+        "role": "secondary",
+        "displayName": "On-Slate Strike",
+        "canonical": "#FF7A6E",
+        "tonalRamp": [
+          "oklch(15.0% 0.059 27.1)",
+          "oklch(26.4% 0.111 27.1)",
+          "oklch(37.9% 0.145 27.1)",
+          "oklch(49.3% 0.162 27.1)",
+          "oklch(60.7% 0.162 27.1)",
+          "oklch(72.1% 0.145 27.1)",
+          "oklch(83.6% 0.111 27.1)",
+          "oklch(95.0% 0.059 27.1)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing headline."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Landing section headings."
+      },
+      "speech": {
+        "displayName": "Speech",
+        "purpose": "The quoted spoken order on the landing page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Landing step headings."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Landing board total."
+      },
+      "board-state": {
+        "displayName": "Board State",
+        "purpose": "Landing board names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Landing reading text."
+      },
+      "app-total": {
+        "displayName": "App Total",
+        "purpose": "Bill sheet total strip."
+      },
+      "app-figure": {
+        "displayName": "App Figure",
+        "purpose": "Board amount and listening count."
+      },
+      "app-headline": {
+        "displayName": "App Headline",
+        "purpose": "Board idle and understanding lines."
+      },
+      "app-amount": {
+        "displayName": "App Amount",
+        "purpose": "Line totals and amount still due."
+      },
+      "app-title": {
+        "displayName": "App Title",
+        "purpose": "Item names and board button labels."
+      },
+      "app-body": {
+        "displayName": "App Body",
+        "purpose": "Transcript, messages, controls and fields."
+      },
+      "app-label": {
+        "displayName": "App Label",
+        "purpose": "Chips, lamp text and hints."
+      },
+      "app-board-state": {
+        "displayName": "App Board State",
+        "purpose": "Board names in the app."
+      },
+      "app-shop-name": {
+        "displayName": "App Shop Name",
+        "purpose": "Condensed shop name in the app bar."
+      },
+      "hindi": {
+        "displayName": "Hindi Line",
+        "purpose": "Second line of a board state."
+      }
+    },
+    "shadows": [
+      {
+        "name": "landing-button-rest",
+        "value": "0 2px 6px -2px rgba(0,0,0,.35)",
+        "purpose": "Landing yellow button at rest; the dark button uses .3 alpha."
+      },
+      {
+        "name": "landing-button-hover",
+        "value": "0 10px 18px -8px rgba(0,0,0,.55)",
+        "purpose": "Landing button hover with a 2px rise; the dark button uses .5 alpha."
+      },
+      {
+        "name": "screenshot-drop",
+        "value": "0 26px 50px -24px rgba(15,23,42,.5)",
+        "purpose": "Framed app screenshots on the landing page."
+      },
+      {
+        "name": "web-shell",
+        "value": "0 -3px 14px rgba(15,23,42,.08)",
+        "purpose": "Centred app column and tour callout, web only."
+      },
+      {
+        "name": "live-lamp-halo",
+        "value": "0 0 0 3px rgba(190,30,23,.25)",
+        "purpose": "Listening dot on the landing step board."
+      }
+    ],
+    "motion": [
+      {
+        "name": "app-split-flap",
+        "value": "130ms per line, 30ms stagger, translateY -10px to 0 with opacity 0 to 1",
+        "purpose": "App board and bill strip state change; cuts under reduced motion."
+      },
+      {
+        "name": "landing-split-flap",
+        "value": "600ms cubic-bezier(.16,1,.3,1), 80ms stagger, rotateX(-80deg) and opacity .3 to rest, perspective 900px",
+        "purpose": "Landing board entrance; only when motion is not reduced."
+      },
+      {
+        "name": "landing-button-lift",
+        "value": "250ms cubic-bezier(.16,1,.3,1) on transform and box-shadow",
+        "purpose": "Landing button hover."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "app-narrow",
+        "value": "380px"
+      },
+      {
+        "name": "landing-narrow",
+        "value": "700px"
+      },
+      {
+        "name": "landing-stack",
+        "value": "980px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "description": "The one next action on the landing page.",
+      "html": "<button class=\"ds-btn-y\">Open the app<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"9 18 15 12 9 6\"/></svg></button>",
+      "css": ".ds-btn-y{font-family:\"Anek Latin\",system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:7px;font-weight:800;cursor:pointer;transition:transform .25s cubic-bezier(.16,1,.3,1),box-shadow .25s cubic-bezier(.16,1,.3,1);min-height:64px;padding:0 30px;font-size:22px;background:#FFC20E;color:#121212;box-shadow:0 2px 6px -2px rgba(0,0,0,.35)}.ds-btn-y:hover{transform:translateY(-2px);box-shadow:0 10px 18px -8px rgba(0,0,0,.55)}.ds-btn-y:focus-visible{outline:3px solid #FFC20E;outline-offset:3px}",
+      "refersTo": "button-primary-large"
+    },
+    {
+      "name": "Dark Button",
+      "kind": "button",
+      "description": "Strongest action on a yellow board.",
+      "html": "<button class=\"ds-btn-k\">Open the app<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"9 18 15 12 9 6\"/></svg></button>",
+      "css": ".ds-btn-k{font-family:\"Anek Latin\",system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:7px;font-weight:800;cursor:pointer;transition:transform .25s cubic-bezier(.16,1,.3,1),box-shadow .25s cubic-bezier(.16,1,.3,1);min-height:64px;padding:0 30px;font-size:22px;background:#1F2E34;color:#FFC20E;box-shadow:0 2px 6px -2px rgba(0,0,0,.3)}.ds-btn-k:hover{transform:translateY(-2px);box-shadow:0 10px 18px -8px rgba(0,0,0,.5)}.ds-btn-k:focus-visible{outline:3px solid #1F2E34;outline-offset:3px}",
+      "refersTo": "button-dark"
+    },
+    {
+      "name": "Talk Button",
+      "kind": "button",
+      "description": "App push-to-talk; fills red with Stop while recording.",
+      "html": "<button class=\"ds-talk\"><svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"2\" y1=\"2\" x2=\"22\" y2=\"22\"/><path d=\"M18.89 13.23A7.12 7.12 0 0 0 19 12v-2\"/><path d=\"M5 10v2a7 7 0 0 0 12 5\"/><path d=\"M15 9.34V5a3 3 0 0 0-5.68-1.33\"/><path d=\"M9 9v3a3 3 0 0 0 5.12 2.12\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"22\"/></svg><span><b>Press &amp; speak</b><small>Mic off · up to 10 sec</small></span></button>",
+      "css": ".ds-talk{font-family:\"Anek Latin\",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:72px;padding:0 8px;background:#FFC20E;color:#1F2E34;border:3px solid #1F2E34;border-radius:8px;text-align:left;cursor:pointer}.ds-talk b{display:block;font-size:23px;line-height:28px;font-weight:800}.ds-talk small{display:block;font-size:16px;font-weight:600}.ds-talk:active{opacity:.78}.ds-talk:focus-visible{outline:3px solid #1F2E34;outline-offset:3px}",
+      "refersTo": "app-talk"
+    },
+    {
+      "name": "Station Board",
+      "kind": "custom",
+      "description": "App status board in its Bill ready state.",
+      "html": "<div class=\"ds-board\"><div class=\"ds-head\"><span class=\"ds-lat\">BILL READY</span><span class=\"ds-hi\" lang=\"hi\">बिल तैयार</span><span class=\"ds-lamp\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"2\" y1=\"2\" x2=\"22\" y2=\"22\"/><path d=\"M18.89 13.23A7.12 7.12 0 0 0 19 12v-2\"/><path d=\"M5 10v2a7 7 0 0 0 12 5\"/><path d=\"M15 9.34V5a3 3 0 0 0-5.68-1.33\"/><path d=\"M9 9v3a3 3 0 0 0 5.12 2.12\"/><line x1=\"12\" y1=\"19\" x2=\"12\" y2=\"22\"/></svg>Mic off</span></div><div class=\"ds-row\"><span class=\"ds-who\">Ritu ji</span><span class=\"ds-tag\">DUE</span><span class=\"ds-amt\">₹820</span></div><div class=\"ds-acts\"><button class=\"ds-undo\">Undo</button><button class=\"ds-open\">View bill<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"9 18 15 12 9 6\"/></svg></button></div></div>",
+      "css": ".ds-board{font-family:\"Anek Latin\",system-ui,sans-serif;background:#FFC20E;color:#1F2E34;border:3px solid #1F2E34;border-radius:7px;padding:6px 14px 10px;max-width:390px}.ds-head,.ds-row,.ds-lamp,.ds-acts{display:flex;align-items:center;gap:8px}.ds-lat{font-size:17px;font-weight:700;letter-spacing:1.4px;font-stretch:112%}.ds-hi{font-family:\"Anek Devanagari\",\"Anek Latin\",sans-serif;font-size:16px;font-weight:700}.ds-lamp{margin-left:auto;font-size:16px;font-weight:600;gap:6px}.ds-who{font-size:27px;font-weight:700}.ds-tag{background:#BE1E17;color:#fff;border-radius:3px;padding:2px 8px;font-size:16px;font-weight:700;letter-spacing:1.2px;font-stretch:112%}.ds-amt{margin-left:auto;font-size:46px;line-height:52px;font-weight:800;font-variant-numeric:tabular-nums}.ds-acts{margin-top:8px}.ds-acts button{font-family:\"Anek Latin\",system-ui,sans-serif;display:flex;flex:1;align-items:center;justify-content:center;gap:8px;min-height:56px;border:2.5px solid #1F2E34;border-radius:7px;font-size:22px;font-weight:700;cursor:pointer}.ds-undo{background:transparent;color:#1F2E34}.ds-open{background:#1F2E34;color:#FFC20E}.ds-acts button:active{opacity:.78}.ds-acts button:focus-visible{outline:3px solid #1F2E34;outline-offset:3px}",
+      "refersTo": "station-board"
+    },
+    {
+      "name": "Money Tags",
+      "kind": "chip",
+      "description": "DUE and PAID, always written as words.",
+      "html": "<span class=\"ds-tags\"><span class=\"ds-t ds-due\">DUE</span><span class=\"ds-t ds-paid\">PAID</span></span>",
+      "css": ".ds-tags{display:inline-flex;gap:8px}.ds-t{font-family:\"Anek Latin\",system-ui,sans-serif;color:#fff;border-radius:3px;padding:2px 8px;font-size:16px;font-weight:700;letter-spacing:1.2px;font-stretch:112%}.ds-due{background:#BE1E17}.ds-paid{background:#0A7438}",
+      "refersTo": "tag-due"
+    },
+    {
+      "name": "Heard Card",
+      "kind": "card",
+      "description": "What was said: side talk struck, short names marked.",
+      "html": "<div class=\"ds-heard\"><b>Heard</b><p>Haan Ritu ji ka bill bana do <s>arey Kiran, woh blue waala thaan peeche rakh de</s> aur aadha kilo <mark>kacha cotton</mark> bhi jod do.</p><div class=\"ds-chips\"><span class=\"ds-c\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><line x1=\"5.6\" y1=\"5.6\" x2=\"18.4\" y2=\"18.4\"/></svg>Chit-chat removed</span><span class=\"ds-c ds-m\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z\"/></svg>kacha cotton = Cotton Filling</span></div></div>",
+      "css": ".ds-heard{font-family:\"Anek Latin\",system-ui,sans-serif;background:#fff;color:#1F2E34;border:1px solid #D3D7DD;border-radius:7px;padding:10px 14px 12px;max-width:390px}.ds-heard b{font-size:20px}.ds-heard p{font-size:20px;line-height:27px;margin:6px 0 8px}.ds-heard s{color:#5F656D;text-decoration-color:#BE1E17}.ds-heard mark{background:#E4ECF8;color:#0B4EA2;font-weight:700}.ds-chips{display:flex;flex-wrap:wrap;gap:6px}.ds-c{display:inline-flex;align-items:center;gap:5px;background:#F1F2F4;color:#4A4F57;border-radius:4px;padding:3px 9px;font-size:16px;font-weight:600}.ds-m{background:#E4ECF8;color:#0B4EA2}",
+      "refersTo": "card"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "description": "App entry field.",
+      "html": "<input class=\"ds-input\" aria-label=\"Typed order\" placeholder=\"e.g. &quot;2 patchwork bag, Ritu ji&quot;\">",
+      "css": ".ds-input{font-family:\"Anek Latin\",system-ui,sans-serif;box-sizing:border-box;width:100%;min-height:56px;padding:0 12px;border:2px solid #1F2E34;border-radius:7px;background:#fff;color:#1F2E34;font-size:20px;font-weight:600}.ds-input::placeholder{color:#4A4F57}.ds-input:focus-visible{outline:3px solid #FFC20E;outline-offset:2px}",
+      "refersTo": "input"
+    },
+    {
+      "name": "Payment Segments",
+      "kind": "custom",
+      "description": "Paid, unpaid or part paid in one frame.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"false\">All paid</button><button class=\"ds-on\" aria-pressed=\"true\">Unpaid</button><button aria-pressed=\"false\">Part paid</button></div>",
+      "css": ".ds-seg{display:flex;border:2px solid #1F2E34;border-radius:7px;overflow:hidden;max-width:390px}.ds-seg button{font-family:\"Anek Latin\",system-ui,sans-serif;flex:1;min-height:56px;border:0;background:#fff;color:#1F2E34;font-size:20px;font-weight:700;cursor:pointer}.ds-seg button+button{border-left:2px solid #1F2E34}.ds-seg .ds-on{background:#BE1E17;color:#fff}.ds-seg button:focus-visible{outline:3px solid #FFC20E;outline-offset:-5px}",
+      "refersTo": "segment-selected-due"
+    },
+    {
+      "name": "App Tabs",
+      "kind": "nav",
+      "description": "Two-tab switch under the board.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 3v18l3-2 2.5 2 2.5-2 2.5 2 2.5-2 3 2V3z\"/><line x1=\"8\" y1=\"8\" x2=\"16\" y2=\"8\"/><line x1=\"8\" y1=\"12\" x2=\"14\" y2=\"12\"/></svg>Bill</button><button role=\"tab\" aria-selected=\"false\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 8v8l-9 5-9-5V8l9-5 9 5z\"/><path d=\"M3 8l9 5 9-5M12 13v8\"/></svg>Stock</button></div>",
+      "css": ".ds-tabs{display:flex;border-bottom:1px solid #D3D7DD;background:#EDEFF2;max-width:390px}.ds-tabs button{font-family:\"Anek Latin\",system-ui,sans-serif;position:relative;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border:0;background:transparent;color:#4A4F57;font-size:20px;font-weight:600;cursor:pointer}.ds-tabs [aria-selected=true]{color:#1F2E34;font-weight:700}.ds-tabs [aria-selected=true]::after{content:'';position:absolute;left:18px;right:18px;bottom:0;height:4px;border-radius:2px 2px 0 0;background:#1F2E34}.ds-tabs button:focus-visible{outline:3px solid #1F2E34;outline-offset:-3px}",
+      "refersTo": "tab-active"
+    },
+    {
+      "name": "Landing Navigation",
+      "kind": "nav",
+      "description": "Sticky slate bar with the yellow button.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-brand\">Hath-Free Desk</span><a href=\"#how\">How it works</a><a href=\"#what\">What it does</a><a class=\"ds-go\" href=\"#app\">Open the app</a></header>",
+      "css": ".ds-nav{font-family:\"Anek Latin\",system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:26px;min-height:76px;padding:0 24px;background:#1F2E34;color:#fff;border-bottom:1px solid #2F424A}.ds-brand{margin-right:auto;font-size:23px;font-weight:700;font-stretch:86%}.ds-nav a{display:inline-flex;align-items:center;min-height:44px;color:#C9D3D7;font-size:18px;font-weight:600;text-decoration:none}.ds-nav a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}.ds-nav .ds-go{min-height:56px;padding:0 24px;border-radius:7px;background:#FFC20E;color:#121212;font-size:20px;font-weight:800}.ds-nav .ds-go:hover{color:#121212;text-decoration:none}.ds-nav a:focus-visible{outline:3px solid #FFC20E;outline-offset:3px}",
+      "refersTo": "nav-bar-landing"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Station Board",
+    "overview": "The system borrows from an Indian railway station board: a flat yellow panel with a dark 3px edge that says, in large condensed letters, what is happening right now. It sits against the slate of the logo's own background. Each state has an English name in wide capitals with a small Hindi line beside it, the way a station is named twice. Money is the heaviest thing on any screen, and a red or green tag says whether it is still owed.\n\nIt is built for a shop counter in daylight or tube light, with the phone on a stand about two feet away and hands that are busy. Surfaces are flat and opaque, contrast is high, controls are large, and state is written in words as well as shown in colour. One family, Anek, does all the work, and changes of width and weight carry the hierarchy.\n\nTwo surfaces share this system: the React Native app (an operating surface) and the web landing page (a persuading surface). They share the palette, the type family, the board, the tags, the transcript treatment and the line icons. Where their values differ, each is recorded under its own token or noted in the relevant section.",
+    "keyCharacteristics": [
+      "Yellow status boards with a 3px dark edge on slate and cool grey.",
+      "Bilingual board states: English wide capitals with a small Hindi line.",
+      "Anek Latin throughout, with condensed headings, wide state names and heavy tabular figures.",
+      "Red DUE and green PAID tags written as words.",
+      "What was said shown beside the bill it became, with side talk struck out and short names marked blue.",
+      "Flat app surfaces, gently squared corners and 24-grid line icons."
+    ],
+    "rules": [
+      {
+        "name": "The Next Action Rule",
+        "body": "A yellow panel or button is the status or the next thing to do. Once a bill is sent, Confirm turns white and becomes a quiet resend.",
+        "section": "colors"
+      },
+      {
+        "name": "The Logo Gold Rule",
+        "body": "The logo's gold stays inside the logo artwork. It is not a UI colour and has no token.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Meaning Rule",
+        "body": "Red means owed, listening, destructive or struck out. Green means paid or done. Blue means a short name was understood. A word or icon states the same thing, so colour is never the only signal.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heavy Figure Rule",
+        "body": "Rupee amounts use the heaviest weight in their row and tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Station Name Rule",
+        "body": "Wide tracked capitals name a board state, label a data column or letter a money tag. They do not sit above a section heading.",
+        "section": "typography"
+      },
+      {
+        "name": "The Second Line Rule",
+        "body": "English leads and carries the meaning. Hindi follows as a small line on boards, nudged down to level with the English where they share a row.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Board Rule",
+        "body": "Boards are painted panels: a solid fill and an edge, with no shadow at any size.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep yellow panels and buttons for the status board and the next action.",
+      "Do give app controls in the billing flow at least 56px of height, and 72px for talk and Confirm.",
+      "Do set money in heavy tabular figures with DUE or PAID written beside it.",
+      "Do keep customer names, item names and totals at 20px or larger in the billing flow.",
+      "Do say the microphone state in words, \"Mic off\" whenever it is not listening.",
+      "Do pair an English board name with its Hindi line.",
+      "Do draw icons as inline 24-grid line art with a 2px stroke.",
+      "Do honour reduced motion by cutting straight to the new state."
+    ],
+    "donts": [
+      "Don't use the logo's gold anywhere outside the logo.",
+      "Don't add drop shadows to boards, cards or app controls; the listed landing button, screenshot and web shell shadows are the existing exceptions.",
+      "Don't put wide tracked capitals above a section heading as a kicker.",
+      "Don't use red, green or blue as decoration; each carries one meaning.",
+      "Don't show state by colour alone.",
+      "Don't treat the Stock tab's smaller type and targets as a pattern; it has not been redesigned."
+    ]
+  }
+}

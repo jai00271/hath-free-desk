@@ -116,7 +116,7 @@ export function createSeedState(): StoreState {
         customerName: 'Meena ji',
         summaryAmountLabel: 'Rs 880.00 Baaki',
         badgeType: 'baaki',
-        durationLabel: '0:09',
+        durationLabel: '0:10',
         receivedLabel: '2m ago',
         transcript:
           'Bhaiya, do patchwork tote bag rakh dena aur Meena ji ka regular wala pouch bhi. Paisa shaam ko UPI kar dungi.',

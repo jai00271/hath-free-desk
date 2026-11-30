@@ -63,6 +63,7 @@ import {
   MAX_PTT_SECONDS,
   transcribeAudio,
 } from './src/voice/transcribeAdapter';
+import { clipStreamStepMs, playClipAudio, stopClipAudio } from './src/voice/clipAudio';
 import {
   speakConfirmationCapped,
   stopAllSpeech,
@@ -168,6 +169,7 @@ function HathFreeDeskApp() {
     }
     cancelConfirmRef.current?.();
     cancelConfirmRef.current = null;
+    stopClipAudio();
     stopAllSpeech();
     setIsSpeakingConfirmation(false);
     setIsStreaming(false);
@@ -184,6 +186,7 @@ function HathFreeDeskApp() {
     if (finish) {
       finish();
     }
+    stopClipAudio();
     if (sheetOpenTimerRef.current) {
       clearTimeout(sheetOpenTimerRef.current);
       sheetOpenTimerRef.current = null;
@@ -263,6 +266,8 @@ function HathFreeDeskApp() {
         fallbackCustomerName?: string | null;
         sourceQueueId?: string;
         preNotice?: string | null;
+        // Seeded clip whose recording plays while its transcript streams.
+        clipId?: string;
       },
     ) => {
       clearTimersAndSpeech();
@@ -284,6 +289,8 @@ function HathFreeDeskApp() {
 
       const finishExecution = () => {
         pendingFinishRef.current = null;
+        // The clip always ends before the app's spoken confirmation starts.
+        stopClipAudio();
         setVisibleWordLimit(null);
         setIsStreaming(false);
 
@@ -515,18 +522,30 @@ function HathFreeDeskApp() {
       }
 
       pendingFinishRef.current = finishExecution;
-      streamTimerRef.current = setInterval(() => {
-        shown += 2;
-        if (shown >= totalWords) {
-          if (streamTimerRef.current) {
-            clearInterval(streamTimerRef.current);
-            streamTimerRef.current = null;
+      const startStreaming = (stepMs: number) => {
+        streamTimerRef.current = setInterval(() => {
+          shown += 2;
+          if (shown >= totalWords) {
+            if (streamTimerRef.current) {
+              clearInterval(streamTimerRef.current);
+              streamTimerRef.current = null;
+            }
+            finishExecution();
+          } else {
+            setVisibleWordLimit(shown);
           }
-          finishExecution();
-        } else {
-          setVisibleWordLimit(shown);
-        }
-      }, 65);
+        }, stepMs);
+      };
+      if (opts.clipId) {
+        // Pace words to the recording; without one (missing/blocked) stream text-only as before.
+        playClipAudio(
+          opts.clipId,
+          (remainingMs) => startStreaming(clipStreamStepMs(totalWords, remainingMs, shown)),
+          () => startStreaming(65),
+        );
+      } else {
+        startStreaming(65);
+      }
     },
     [
       activeBill,
@@ -554,6 +573,7 @@ function HathFreeDeskApp() {
           ? STR.app.sourceLive
           : STR.app.sourceDemo(clipName(result.clipLabel)),
       preNotice: result.notice ? STR.app.liveFallback(clipName(result.clipLabel)) : null,
+      clipId: result.clipId,
     });
   }, [runParsedUtterance, stopRecordingHardware]);
 
@@ -593,6 +613,7 @@ function HathFreeDeskApp() {
       runParsedUtterance(result.transcript, {
         sourceLabel: STR.app.sourceDemo(clipName(result.clipLabel)),
         preNotice: STR.app.demoMode,
+        clipId: result.clipId,
       });
       return;
     }
@@ -611,6 +632,7 @@ function HathFreeDeskApp() {
         runParsedUtterance(fallback.transcript, {
           sourceLabel: STR.app.sourceDemo(clipName(fallback.clipLabel)),
           preNotice: STR.app.micDenied(clipName(fallback.clipLabel)),
+          clipId: fallback.clipId,
         });
         return;
       }
@@ -647,6 +669,7 @@ function HathFreeDeskApp() {
       runParsedUtterance(fallback.transcript, {
         sourceLabel: STR.app.sourceDemo(clipName(fallback.clipLabel)),
         preNotice: STR.app.micDenied(clipName(fallback.clipLabel)),
+        clipId: fallback.clipId,
       });
     }
   }, [
@@ -676,6 +699,7 @@ function HathFreeDeskApp() {
         sourceLabel: STR.app.sourceWhatsApp(card.customerName),
         fallbackCustomerName: card.customerName,
         sourceQueueId: card.id,
+        clipId: card.id,
       });
     },
     [clearTimersAndSpeech, confirmedQueueBills, runParsedUtterance, store.confirmedBillIds],
@@ -686,6 +710,7 @@ function HathFreeDeskApp() {
       triggerHaptic('tap');
       runParsedUtterance(clip.transcript, {
         sourceLabel: STR.app.sourceDemo(clipName(clip.label)),
+        clipId: clip.id,
       });
     },
     [runParsedUtterance],

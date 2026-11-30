@@ -7,6 +7,8 @@ export interface TranscribeResult {
   mode: 'live' | 'demo';
   notice: string | null;
   clipLabel?: string;
+  /** Seeded clip played in demo mode (its recording plays while it streams). */
+  clipId?: string;
 }
 
 export function hasSpeechApiKey(): boolean {
@@ -35,6 +37,7 @@ export async function transcribeAudio(params: {
       mode: 'demo',
       notice: `Mic permission denied — playing offline clip (${clip.label})`,
       clipLabel: clip.label,
+      clipId: clip.id,
     };
   }
 
@@ -44,6 +47,7 @@ export async function transcribeAudio(params: {
       mode: 'demo',
       notice: 'Speech key not set - demo mode',
       clipLabel: clip.label,
+      clipId: clip.id,
     };
   }
 
@@ -53,6 +57,7 @@ export async function transcribeAudio(params: {
       mode: 'demo',
       notice: 'No audio captured — playing offline clip',
       clipLabel: clip.label,
+      clipId: clip.id,
     };
   }
 
@@ -94,6 +99,7 @@ export async function transcribeAudio(params: {
       mode: 'demo',
       notice: `Speech endpoint unreachable — demo clip (${clip.label})`,
       clipLabel: clip.label,
+      clipId: clip.id,
     };
   }
 }

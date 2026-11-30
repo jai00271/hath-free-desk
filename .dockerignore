@@ -1,0 +1,30 @@
+# Keep secrets out of the image; Compose passes the EXPO_PUBLIC_* values as build args.
+.env
+.env.*
+*.pem
+*.key
+
+# Installed or generated
+node_modules
+dist
+build
+.expo
+.expo-shared
+.expo-verify-dist
+coverage
+*.tsbuildinfo
+*.log
+
+# Not needed to build the web app
+.git
+.github
+graft
+.agent
+.agents
+.claude
+.cursor
+.impeccable
+.lavish
+docs
+tests
+**/.DS_Store

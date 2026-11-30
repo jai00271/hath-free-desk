@@ -1,0 +1,13 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # All optional (read from your shell or .env). Baked in at build time,
+        # so run `docker compose up --build` after changing any of them.
+        EXPO_PUBLIC_SPEECH_API_URL: ${EXPO_PUBLIC_SPEECH_API_URL:-}
+        EXPO_PUBLIC_SPEECH_API_KEY: ${EXPO_PUBLIC_SPEECH_API_KEY:-}
+        EXPO_PUBLIC_ENABLE_BLUETOOTH_TRIGGER: ${EXPO_PUBLIC_ENABLE_BLUETOOTH_TRIGGER:-false}
+        EXPO_PUBLIC_ENABLE_ANDROID_SHARE_INTAKE: ${EXPO_PUBLIC_ENABLE_ANDROID_SHARE_INTAKE:-false}
+    ports:
+      - "8080:80"

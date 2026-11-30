@@ -47,6 +47,37 @@ This repository is set up for parallel development across multiple human contrib
 - **Shareable demo app:** https://jai00271.github.io/hath-free-desk/app/
 - Re-deploy after changes with `npm run deploy:pages`.
 
+## Run with Docker
+
+**Prerequisites:** Docker with Compose v2 (Docker Desktop, or Docker Engine with the Compose plugin), an internet connection for the first build, and free port `8080`. **No API keys or `.env` file are needed.**
+
+```bash
+git clone https://github.com/jai00271/hath-free-desk.git
+cd hath-free-desk
+docker compose up --build     # plain `docker compose up` also builds on the first run
+```
+
+Then open **http://localhost:8080** (landing page) or **http://localhost:8080/app/** (the app). The build runs `npm ci` and the Expo web export in a Node container, then serves the files with nginx. The app keeps its records in your browser.
+
+- **Stop:** press `Ctrl+C`, then `docker compose down`.
+- **Rebuild** after changing code or any environment variable: `docker compose up --build`.
+
+## Environment Variables and API Keys
+
+**The app needs no keys to run.** Every variable below is optional. Without speech keys, Push-to-Talk runs in offline demo mode (`"Speech key not set - demo mode"`) and cycles seeded workshop clips.
+
+| Variable | Required | Default | Effect |
+| :--- | :--- | :--- | :--- |
+| `EXPO_PUBLIC_SPEECH_API_URL` | Optional | empty | Speech-to-text endpoint for Push-to-Talk audio. The app sends a `POST` with multipart fields `file` and `language=hi`, and reads `text` or `transcript` from the JSON reply. Used only when the API key is also set. |
+| `EXPO_PUBLIC_SPEECH_API_KEY` | Optional | empty | API key for that endpoint, sent as `Authorization: Bearer <key>`. Used only when the URL is also set. |
+| `EXPO_PUBLIC_ENABLE_BLUETOOTH_TRIGGER` | Optional | `false` | `true` shows the "BT Trigger ON" flag strip. It does not add a native Bluetooth integration. |
+| `EXPO_PUBLIC_ENABLE_ANDROID_SHARE_INTAKE` | Optional | `false` | `true` shows the "Android Share ON" flag strip. It does not add a native share integration. |
+| `EXPO_BASE_URL` | Optional | empty (served from `/`) | Path prefix for the web export. The `Dockerfile` sets it to `/app` and the Pages deploy script sets its own, so you do not need to set it for either. |
+
+- **Where to set them:** copy `.env.example` to `.env`. Expo and Docker Compose both read it (Compose also reads your shell environment) and pass on the four `EXPO_PUBLIC_*` values.
+- **Build time only:** `EXPO_PUBLIC_*` values are baked into the JavaScript bundle, so rebuild after changing them. Anyone who can load a web build can read them, so never publish a build that contains a real key.
+- **Web limitation:** the audio upload is written for the native app. The web build (including Docker) does not attach the recording to the request, so keep the speech variables empty there and use demo mode.
+
 ## Architecture & Local Setup
 
 Built with **React Native + Expo (SDK 58, TypeScript)** — Expo-safe without ejecting, offline-first via `AsyncStorage` (with in-memory fallback), and 100% demoable with **zero API keys**.
@@ -58,9 +89,6 @@ npm test          # Deterministic Hinglish parser, integer-paise billing, stock,
 npm run typecheck # TypeScript strict check
 npx expo start    # Scan QR in Expo Go (Android / iOS) or press 'w' for web preview
 ```
-
-### Optional Environment Variables
-Copy `.env.example` to `.env` only if you want live speech-to-text audio upload (`EXPO_PUBLIC_SPEECH_API_URL` + `EXPO_PUBLIC_SPEECH_API_KEY`). Without keys, Push-to-Talk runs in offline demo mode (`"Speech key not set - demo mode"`) and cycles seeded workshop clips.
 
 ### Module Layout
 - `App.tsx` — Root workbench shell (Header, 2 Tabs, Slide-Up Bill Sheet, `AppState` & TTS/mic lifecycle guards)

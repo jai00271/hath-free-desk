@@ -35,7 +35,9 @@ import {
   money,
   payChoice,
   quickFixLine,
+  sheetHeard,
   shortItemName,
+  type HeardNow,
   type PayChoice,
 } from './view';
 
@@ -45,7 +47,8 @@ interface BillSheetProps {
   upiId: string;
   isRecording: boolean;
   recordingSeconds: number;
-  visibleWordLimit: number | null;
+  /** Set while an utterance is still streaming in. */
+  heardNow: HeardNow | null;
   sheetToast: string | null;
   stockShortages: Record<string, number>;
   /** True when this confirmed bill could not be handed to WhatsApp. */
@@ -70,7 +73,7 @@ export function BillSheet({
   upiId,
   isRecording,
   recordingSeconds,
-  visibleWordLimit,
+  heardNow,
   sheetToast,
   stockShortages,
   sendFailed,
@@ -549,8 +552,7 @@ export function BillSheet({
               <>
                 {/* Proof pairing: the transcript that produced this total sits right under it. */}
                 <TranscriptBox
-                  segments={bill.segments}
-                  visibleWordLimit={visibleWordLimit}
+                  {...sheetHeard(bill, heardNow)}
                   isRecording={isRecording}
                   compact
                 />

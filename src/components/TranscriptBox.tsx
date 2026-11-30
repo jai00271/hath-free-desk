@@ -4,6 +4,7 @@ import { STR } from '../copy/strings';
 import type { TranscriptSegment } from '../core/types';
 import { Icon } from './Icons';
 import { COLORS, FONT, SIZES, TYPE } from './theme';
+import { latestHeard } from './view';
 
 interface TranscriptBoxProps {
   segments: TranscriptSegment[];
@@ -53,7 +54,8 @@ export function TranscriptBox({
 
   let remaining = visibleWordLimit ?? Number.MAX_SAFE_INTEGER;
   const shownSegments: TranscriptSegment[] = [];
-  for (const segment of segments) {
+  // Two lines only fit one utterance, so the closed bill card reads the newest one.
+  for (const segment of compact && !expanded ? latestHeard(segments) : segments) {
     const { shown, used } = sliceWords(segment.text, remaining);
     remaining -= used;
     if (shown.trim()) shownSegments.push({ ...segment, text: shown.trim() });

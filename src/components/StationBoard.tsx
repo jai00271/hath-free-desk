@@ -6,7 +6,23 @@ import { MAX_PTT_SECONDS } from '../voice/transcribeAdapter';
 import { Icon } from './Icons';
 import { COLORS, FONT, SIZES, TYPE } from './theme';
 import { useFlip } from './useFlip';
-import { boardKind, isFullyPaid, money } from './view';
+import { boardKind, isFullyPaid, money, type BoardKind } from './view';
+
+// Station boards are bilingual. Set to false for English only.
+const showHindiLine = true;
+
+/** A board state's name: English, then its small Hindi line. */
+export function BoardLabel({ state }: { state: BoardKind }) {
+  const { en, hi } = STR.board[state];
+  return (
+    <>
+      <Text style={styles.latin} numberOfLines={1}>
+        {en}
+      </Text>
+      {showHindiLine ? <Text style={styles.hindi}>{hi}</Text> : null}
+    </>
+  );
+}
 
 interface StationBoardProps {
   bill: ActiveBill | null;
@@ -44,7 +60,6 @@ export function StationBoard({
   const kind = boardKind({ isRecording, isStreaming, bill, unsentBillId });
   const billKind = kind === 'ready' || kind === 'sent' || kind === 'locked';
   const [labelFlap, bodyFlap, actionFlap] = useFlip(`${kind}:${bill?.billId ?? ''}`);
-  const label = STR.board[kind === 'working' ? 'listening' : kind];
 
   const showUndo = canUndo && (kind === 'idle' || kind === 'ready');
   const messageLine = message && kind !== 'listening' ? message : null;
@@ -52,10 +67,7 @@ export function StationBoard({
   return (
     <View style={styles.board} accessibilityLiveRegion="polite">
       <Animated.View style={[styles.labelRow, labelFlap]}>
-        <Text style={styles.hindi}>{label.hi}</Text>
-        <Text style={styles.latin} numberOfLines={1}>
-          {label.latin}
-        </Text>
+        <BoardLabel state={kind} />
         <View style={styles.lamp}>
           {isRecording ? (
             <View style={styles.liveLamp} />
@@ -79,7 +91,7 @@ export function StationBoard({
               {bill.customerName}
             </Text>
             <Text style={[styles.tag, isFullyPaid(bill) ? styles.tagPaid : styles.tagBaaki]}>
-              {isFullyPaid(bill) ? STR.orders.paid : STR.orders.baaki}
+              {isFullyPaid(bill) ? STR.orders.paid : STR.orders.due}
             </Text>
             <Text style={styles.amount} numberOfLines={1}>
               {money(bill.totalPaise)}
@@ -160,7 +172,7 @@ const styles = StyleSheet.create({
     marginTop: SIZES.padMd,
     backgroundColor: COLORS.boardYellow,
     borderWidth: SIZES.boardEdge,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     borderRadius: SIZES.radius,
     paddingHorizontal: 14,
     paddingTop: 6,
@@ -173,17 +185,19 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: 30,
   },
-  hindi: {
-    ...FONT.hindi,
-    fontSize: TYPE.body,
-    lineHeight: 28,
-    color: COLORS.ink,
-  },
   latin: {
     ...FONT.wide,
     flexShrink: 1,
-    fontSize: TYPE.label,
+    fontSize: 17,
     letterSpacing: 1.4,
+    color: COLORS.ink,
+  },
+  hindi: {
+    ...FONT.hindi,
+    fontSize: TYPE.label,
+    lineHeight: 24,
+    // Devanagari sits high in its line box; this levels it with the English.
+    marginTop: 4,
     color: COLORS.ink,
   },
   lamp: {
@@ -292,7 +306,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.minTarget,
     borderRadius: SIZES.radius,
     borderWidth: 2.5,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -301,7 +315,7 @@ const styles = StyleSheet.create({
   },
   buttonDark: {
     flex: 1.15,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
   },
   buttonText: {
     ...FONT.bold,

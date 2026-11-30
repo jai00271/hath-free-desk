@@ -31,7 +31,7 @@ export function isFullyPaid(bill: Pick<ActiveBill, 'totalPaise' | 'baakiPaise'>)
 
 export type PayChoice = 'paid' | 'baaki' | 'part';
 
-/** Which payment segment is selected. `partOpen` holds "Thode mile" while the amount is typed. */
+/** Which payment segment is selected. `partOpen` holds "Part paid" while the amount is typed. */
 export function payChoice(totalPaise: number, paidPaise: number, partOpen: boolean): PayChoice {
   if (partOpen) return 'part';
   if (paidPaise <= 0) return 'baaki';
@@ -44,7 +44,7 @@ export interface HeardNow {
   visibleWordLimit: number | null;
 }
 
-/** The bill sheet's "Suna" card follows the utterance being heard, else reads the bill's own. */
+/** The bill sheet's "Heard" card follows the utterance being heard, else reads the bill's own. */
 export function sheetHeard(
   bill: Pick<ActiveBill, 'segments'>,
   heardNow: HeardNow | null,
@@ -59,7 +59,7 @@ export function latestHeard(segments: TranscriptSegment[]): TranscriptSegment[] 
   );
 }
 
-/** The line behind the "Ek hi …" quick chip: the first counted item with more than one. */
+/** The line behind the "Make it 1 …" quick chip: the first counted item with more than one. */
 export function quickFixLine(items: BillLineItem[]): BillLineItem | null {
   return (
     items.find((line) => line.unit === 'pc' && !line.outOfStock && line.quantity > 1) ?? null

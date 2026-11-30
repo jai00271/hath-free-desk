@@ -335,7 +335,7 @@ export function buildWhatsAppBillMessage(bill: ActiveBill, upiId: string): strin
     '',
     `Total: ${formatRs(bill.totalPaise)}`,
     `Paid: ${formatRs(bill.paidPaise)}`,
-    `Baaki: ${formatRs(bill.baakiPaise)}`,
+    `Due: ${formatRs(bill.baakiPaise)}`,
   ];
 
   if (bill.baakiPaise > 0) {

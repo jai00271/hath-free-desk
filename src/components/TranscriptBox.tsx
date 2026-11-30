@@ -36,7 +36,7 @@ function sliceWords(text: string, remaining: number): { shown: string; used: num
   return { shown: result, used: wordsUsed };
 }
 
-/** "Suna": what the phone heard, with side-talk struck through and short names tagged. */
+/** "Heard": what the phone heard, with side-talk struck through and short names tagged. */
 export function TranscriptBox({
   segments,
   visibleWordLimit,

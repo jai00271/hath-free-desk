@@ -500,7 +500,7 @@ function HathFreeDeskApp() {
         const statusWord =
           nextBill.baakiPaise === 0
             ? 'Paid'
-            : `₹${formatRupeesDecimal(nextBill.baakiPaise)} Baaki`;
+            : `₹${formatRupeesDecimal(nextBill.baakiPaise)} due`;
         const bannerPrefix = opts.preNotice ? `${opts.preNotice} · ` : '';
         playSpokenConfirmation(
           `${nextBill.customerName}, total ${formatRs(nextBill.totalPaise)}, ${statusWord}.`,
@@ -1047,13 +1047,13 @@ export default function App() {
 const styles = StyleSheet.create({
   webBackdrop: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? COLORS.webBackdrop : COLORS.boardBlack,
+    backgroundColor: Platform.OS === 'web' ? COLORS.webBackdrop : COLORS.slate,
     alignItems: 'center',
   },
   safeArea: {
     flex: 1,
-    // Black behind the status bar, so the app bar runs to the top edge.
-    backgroundColor: COLORS.boardBlack,
+    // Slate behind the status bar, so the app bar runs to the top edge.
+    backgroundColor: COLORS.slate,
     maxWidth: Platform.OS === 'web' ? 440 : undefined,
     width: '100%',
     overflow: 'hidden',

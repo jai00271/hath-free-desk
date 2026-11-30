@@ -48,14 +48,12 @@ export function InventoryTab({
   const [selectedItemId, setSelectedItemId] = useState<string>(catalog[0]?.id ?? '');
   const [photoFeedback, setPhotoFeedback] = useState<string | null>(null);
 
-  const handlePickPhoto = async (draftId: string) => {
+  const handlePickPhoto = async (draftId: string, name: string) => {
     setPhotoFeedback(null);
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        setPhotoFeedback(
-          'Photo permission denied — tap Sample Publish instead.',
-        );
+        setPhotoFeedback(STR.stock.photoDenied);
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -65,12 +63,10 @@ export function InventoryTab({
       });
       if (!result.canceled && result.assets[0]?.uri) {
         onPublishDraft(draftId, result.assets[0].uri);
-        setPhotoFeedback('Draft SKU published to live stock.');
+        setPhotoFeedback(STR.stock.added(name));
       }
     } catch {
-      setPhotoFeedback(
-        'Image picker unavailable here — tap Sample Publish instead.',
-      );
+      setPhotoFeedback(STR.stock.photoUnavailable);
     }
   };
 
@@ -88,10 +84,10 @@ export function InventoryTab({
   const showMemory = filter === 'all' || filter === 'memory';
 
   const filterChips: Array<{ id: InventoryFilter; label: string }> = [
-    { id: 'all', label: STR.samaan.all },
-    { id: 'drafts', label: STR.samaan.newChip(draftSkus.length) },
-    { id: 'stock', label: STR.samaan.stockChip(catalog.length) },
-    { id: 'memory', label: STR.samaan.shortChip(memoryRules.length) },
+    { id: 'all', label: STR.stock.all },
+    { id: 'drafts', label: STR.stock.newChip(draftSkus.length) },
+    { id: 'stock', label: STR.stock.stockChip(catalog.length) },
+    { id: 'memory', label: STR.stock.shortChip(memoryRules.length) },
   ];
 
   return (
@@ -145,13 +141,13 @@ export function InventoryTab({
           <View style={styles.section}>
             <View style={styles.sectionHeaderBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{STR.samaan.newTitle}</Text>
+                <Text style={styles.sectionTitle}>{STR.stock.newTitle}</Text>
                 <View style={styles.pillCount}>
-                  <Text style={styles.pillCountText}>{draftSkus.length} pending</Text>
+                  <Text style={styles.pillCountText}>{STR.stock.newCount(draftSkus.length)}</Text>
                 </View>
               </View>
               <Text style={styles.sectionSubtitle}>
-                Dictate new items hands-free while busy, then attach a photo later to publish.
+                {STR.stock.newHint}
               </Text>
             </View>
 
@@ -161,7 +157,7 @@ export function InventoryTab({
                   <Icon name="camera" size={20} color={COLORS.inkMuted} />
                 </View>
                 <Text style={styles.emptyText}>
-                  {STR.samaan.newEmpty}
+                  {STR.stock.newEmpty}
                 </Text>
               </View>
             ) : (
@@ -173,7 +169,7 @@ export function InventoryTab({
                       <View style={styles.draftTitleRow}>
                         <Text style={styles.itemName}>{draft.name}</Text>
                         <View style={styles.pendingPill}>
-                          <Text style={styles.pendingPillText}>Add photo later</Text>
+                          <Text style={styles.pendingPillText}>{STR.stock.needsPhoto}</Text>
                         </View>
                       </View>
                       <Text style={styles.itemMeta}>
@@ -185,23 +181,23 @@ export function InventoryTab({
                   <View style={styles.draftActions}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Pick photo for ${draft.name}`}
-                      onPress={() => void handlePickPhoto(draft.id)}
+                      accessibilityLabel={STR.stock.choosePhotoFor(draft.name)}
+                      onPress={() => void handlePickPhoto(draft.id, draft.name)}
                       style={({ pressed }) => [
                         styles.pickPhotoBtn,
                         pressed && styles.pressed,
                       ]}
                     >
                       <Icon name="image" size={17} color={COLORS.ink} />
-                      <Text style={styles.pickPhotoText}>Pick Photo</Text>
+                      <Text style={styles.pickPhotoText}>{STR.stock.choosePhoto}</Text>
                     </Pressable>
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Sample photo publish ${draft.name}`}
+                      accessibilityLabel={STR.stock.samplePhotoFor(draft.name)}
                       onPress={() => {
                         onPublishDraft(draft.id, SAMPLE_PRODUCT_PHOTO_URI);
-                        setPhotoFeedback(`Published ${draft.name} to live stock.`);
+                        setPhotoFeedback(STR.stock.added(draft.name));
                       }}
                       style={({ pressed }) => [
                         styles.samplePublishBtn,
@@ -209,7 +205,7 @@ export function InventoryTab({
                       ]}
                     >
                       <Icon name="check" size={17} color="#FFFFFF" strokeWidth={2.4} />
-                      <Text style={styles.samplePublishText}>Sample Publish</Text>
+                      <Text style={styles.samplePublishText}>{STR.stock.samplePhoto}</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -223,13 +219,13 @@ export function InventoryTab({
           <View style={styles.section}>
             <View style={styles.sectionHeaderBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{STR.samaan.stockTitle}</Text>
+                <Text style={styles.sectionTitle}>{STR.stock.stockTitle}</Text>
                 <View style={styles.pillCount}>
-                  <Text style={styles.pillCountText}>{catalog.length} items</Text>
+                  <Text style={styles.pillCountText}>{STR.stock.stockCount(catalog.length)}</Text>
                 </View>
               </View>
               <Text style={styles.sectionSubtitle}>
-                Exact catalog prices used for deterministic billing — stock auto-deducts once per confirmed bill.
+                {STR.stock.stockHint}
               </Text>
             </View>
 
@@ -284,7 +280,7 @@ export function InventoryTab({
                     <View style={styles.stepper}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Decrease stock for ${item.name}`}
+                        accessibilityLabel={STR.stock.decrease(item.name)}
                         onPress={() => onAdjustStock(item.id, -step)}
                         style={({ pressed }) => [
                           styles.stepBtn,
@@ -295,7 +291,7 @@ export function InventoryTab({
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Increase stock for ${item.name}`}
+                        accessibilityLabel={STR.stock.increase(item.name)}
                         onPress={() => onAdjustStock(item.id, step)}
                         style={({ pressed }) => [
                           styles.stepBtn,
@@ -317,10 +313,10 @@ export function InventoryTab({
           <View style={styles.section}>
             <View style={styles.sectionHeaderBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>{STR.samaan.shortTitle}</Text>
+                <Text style={styles.sectionTitle}>{STR.stock.shortTitle}</Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Add Shop Nickname rule"
+                  accessibilityLabel={STR.stock.addShortLabel}
                   onPress={() => {
                     setSelectedItemId(catalog[0]?.id ?? '');
                     setShowAddRule((prev) => !prev);
@@ -332,12 +328,12 @@ export function InventoryTab({
                 >
                   <Icon name={showAddRule ? 'close' : 'plus'} size={15} color="#FFFFFF" />
                   <Text style={styles.addRuleBtnText}>
-                    {showAddRule ? STR.samaan.closeShort : STR.samaan.addShort}
+                    {showAddRule ? STR.stock.closeShort : STR.stock.addShort}
                   </Text>
                 </Pressable>
               </View>
               <Text style={styles.sectionSubtitle}>
-                Maps local customer shorthand (e.g. "kacha cotton") to the right catalog item during voice billing.
+                {STR.stock.shortHint}
               </Text>
             </View>
 
@@ -346,11 +342,11 @@ export function InventoryTab({
                 <TextInput
                   value={rulePhrase}
                   onChangeText={setRulePhrase}
-                  placeholder='Customer nickname (e.g. "bada pillow")'
+                  placeholder={STR.stock.shortPlaceholder}
                   placeholderTextColor={COLORS.inkMuted}
                   style={styles.ruleInput}
                 />
-                <Text style={styles.pickLabel}>Maps to catalog item</Text>
+                <Text style={styles.pickLabel}>{STR.stock.whichItem}</Text>
                 <View style={styles.itemChips}>
                   {catalog.map((item) => {
                     const active = (selectedItemId || catalog[0]?.id) === item.id;
@@ -378,7 +374,7 @@ export function InventoryTab({
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Save memory rule"
+                  accessibilityLabel={STR.stock.saveShort}
                   onPress={handleSaveRule}
                   style={({ pressed }) => [
                     styles.saveRuleBtn,
@@ -386,7 +382,7 @@ export function InventoryTab({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.saveRuleText}>Save Shop Memory Rule</Text>
+                  <Text style={styles.saveRuleText}>{STR.stock.saveShort}</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -409,7 +405,7 @@ export function InventoryTab({
                   </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove memory rule ${rule.phrase}`}
+                    accessibilityLabel={STR.stock.removeShort(rule.phrase)}
                     onPress={() => onRemoveMemoryRule(rule.id)}
                     style={({ pressed }) => [
                       styles.deleteRuleBtn,

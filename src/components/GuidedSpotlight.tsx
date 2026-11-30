@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
     borderWidth: SIZES.boardEdge,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     ...SHADOWS.floating,
   },
   calloutHeader: {
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   },
   dotActive: {
     width: 26,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
   },
   navBtns: {
     flexDirection: 'row',
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     flex: 1.4,
     minHeight: SIZES.minTarget,
     borderRadius: SIZES.radius,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

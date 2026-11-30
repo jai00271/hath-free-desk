@@ -257,6 +257,7 @@ describe('Deterministic billing, stock deduction, UPI & WhatsApp builders', () =
     const msg = buildWhatsAppBillMessage(bill, 'yourshop@upi');
     assert.match(msg, /Namaste Ritu ji, aapka bill ready hai:/);
     assert.match(msg, /Total: Rs 820\.00/);
+    assert.match(msg, /Paid: Rs 0\.00\nDue: Rs 820\.00/);
     assert.match(msg, /upi:\/\/pay\?pa=yourshop%40upi&pn=AnjaliCounter&am=820\.00&cu=INR/);
 
     const withPhone = buildWhatsAppUrl('+91 98765 43210', msg);

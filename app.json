@@ -13,7 +13,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Hath-Free Desk records short Push-to-Talk clips (10s max) only when you tap Talk.",
-        "NSPhotoLibraryUsageDescription": "Attach product photos to publish Draft SKUs."
+        "NSPhotoLibraryUsageDescription": "Attach product photos to add new items to your stock."
       }
     },
     "android": {
@@ -38,8 +38,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Attach product photos to publish Draft SKUs.",
-          "cameraPermission": "Take a product photo to publish a Draft SKU."
+          "photosPermission": "Attach product photos to add new items to your stock.",
+          "cameraPermission": "Take a product photo to add a new item to your stock."
         }
       ]
     ],

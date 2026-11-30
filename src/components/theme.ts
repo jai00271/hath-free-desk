@@ -1,10 +1,11 @@
 import { Platform, type TextStyle } from 'react-native';
 
 // Station Board palette. Yellow is reserved for the one next action: the board,
-// the talk button and Confirm.
+// the talk button and Confirm. Slate is the logo's own background and carries the
+// app bar, the ink and the dark buttons. The logo's gold stays inside the logo.
 const PALETTE = {
   boardYellow: '#FFC20E',
-  boardBlack: '#121212',
+  slate: '#1F2E34',
   ground: '#EDEFF2',
   surface: '#FFFFFF',
   signalRed: '#BE1E17',
@@ -17,29 +18,24 @@ const PALETTE = {
 
 export const COLORS = {
   ...PALETTE,
-  onBlackMuted: '#BFC4CB',
-  onBlackRed: '#FF9A90',
-  banterText: '#6B7079',
+  onSlateMuted: '#C9D3D7',
+  onSlateRed: '#FF9A90',
+  banterText: '#5F656D',
 
   // Older key names, kept as aliases onto the board tokens.
-  brandBar: PALETTE.boardBlack,
-  brandBarDeep: PALETTE.boardBlack,
   brandGlass: 'rgba(255, 255, 255, 0.14)',
-  brandGlassBorder: 'rgba(255, 255, 255, 0.22)',
-  brandSubtitle: '#BFC4CB',
 
   webBackdrop: '#DCE3EA',
   bg: PALETTE.ground,
   surfaceSubtle: '#F5F6F8',
   surfaceTrack: '#E4E6EA',
 
-  ink: PALETTE.boardBlack,
+  ink: PALETTE.slate,
   inkSecondary: PALETTE.mutedText,
   inkMuted: PALETTE.mutedText,
   hairlineStrong: '#C9CDD3',
 
-  primary: PALETTE.boardBlack,
-  primaryPressed: '#000000',
+  primary: PALETTE.slate,
   primarySoft: '#F1F2F4',
   primaryTextOnDark: '#FFFFFF',
 
@@ -59,6 +55,9 @@ export const COLORS = {
   warningSoft: '#FFF4D6',
   warningBorder: '#E2B23A',
 } as const;
+
+/** Below this width (360dp Android phones) the logo, shop name and talk label step down. */
+export const NARROW_WIDTH = 380;
 
 export const SIZES = {
   minTarget: 56,

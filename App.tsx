@@ -963,7 +963,7 @@ function HathFreeDeskApp() {
             upiId={store.upiId}
             isRecording={isRecording}
             recordingSeconds={recordingSeconds}
-            visibleWordLimit={visibleWordLimit}
+            heardNow={isStreaming ? { segments, visibleWordLimit } : null}
             sheetToast={sheetToast}
             stockShortages={activeBill ? getBillStockShortages(store.catalog, activeBill) : {}}
             sendFailed={Boolean(activeBill && activeBill.billId === unsentBillId)}

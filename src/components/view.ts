@@ -1,6 +1,7 @@
 // Display-only decisions for the board and bill sheet. No billing math lives here.
 import { formatRupeesDecimal } from '../core/billing.ts';
-import type { ActiveBill, BillLineItem } from '../core/types';
+import type { ActiveBill, BillLineItem, TranscriptSegment } from '../core/types';
+import { STR } from '../copy/strings.ts';
 
 /** "₹820" for whole rupees, "₹820.50" otherwise. */
 export function money(paise: number): string {
@@ -35,6 +36,27 @@ export function payChoice(totalPaise: number, paidPaise: number, partOpen: boole
   if (partOpen) return 'part';
   if (paidPaise <= 0) return 'baaki';
   return paidPaise >= totalPaise ? 'paid' : 'part';
+}
+
+/** An utterance while its words are still streaming in. */
+export interface HeardNow {
+  segments: TranscriptSegment[];
+  visibleWordLimit: number | null;
+}
+
+/** The bill sheet's "Suna" card follows the utterance being heard, else reads the bill's own. */
+export function sheetHeard(
+  bill: Pick<ActiveBill, 'segments'>,
+  heardNow: HeardNow | null,
+): HeardNow {
+  return heardNow ?? { segments: bill.segments, visibleWordLimit: null };
+}
+
+/** The words after the last voice change; the whole transcript if the bill was never changed. */
+export function latestHeard(segments: TranscriptSegment[]): TranscriptSegment[] {
+  return segments.slice(
+    segments.map((s) => s.text).lastIndexOf(STR.app.voiceFixMarker) + 1,
+  );
 }
 
 /** The line behind the "Ek hi …" quick chip: the first counted item with more than one. */

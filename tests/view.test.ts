@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import {
   boardKind,
   isFullyPaid,
+  latestHeard,
   money,
   payChoice,
   quickFixLine,
+  sheetHeard,
   shortItemName,
 } from '../src/components/view.ts';
+import { STR } from '../src/copy/strings.ts';
+import { parseUtterance } from '../src/core/parser.ts';
+import { createSeedState, DEMO_CLIPS } from '../src/core/seed.ts';
 import type { BillLineItem } from '../src/core/types.ts';
 
 const line = (over: Partial<BillLineItem>): BillLineItem => ({
@@ -67,5 +72,43 @@ describe('station board and bill sheet display rules', () => {
     assert.equal(quickFixLine([line({ unit: 'kg', quantity: 2 })]), null);
     assert.equal(quickFixLine([line({ outOfStock: true })]), null);
     assert.equal(shortItemName('Patchwork Tote'), 'tote');
+  });
+});
+
+describe('bill sheet "Suna" card on Bolke badlo', () => {
+  const seed = createSeedState();
+  const heard = (id: string) => {
+    const clip = DEMO_CLIPS.find((c) => c.id === id)!;
+    return parseUtterance(clip.transcript, seed.catalog, seed.memoryRules).segments;
+  };
+  const words = (segments: { text: string }[]) => segments.map((s) => s.text).join(' ');
+  const order = heard('clip-counter-banter');
+  const change = heard('clip-voice-undo');
+  const marker = { kind: 'text' as const, text: STR.app.voiceFixMarker };
+
+  it('streams the voice change, not the order already on the bill', () => {
+    const card = sheetHeard({ segments: order }, { segments: change, visibleWordLimit: 3 });
+    assert.equal(words(card.segments), 'Ruko, do nahi ek patchwork bag karo');
+    assert.equal(card.visibleWordLimit, 3);
+  });
+
+  it('keeps reading the newest change once it is on the bill', () => {
+    const changed = { segments: [...order, marker, ...change] };
+    const card = sheetHeard(changed, null);
+    assert.equal(card.visibleWordLimit, null);
+    assert.equal(words(latestHeard(card.segments)), 'Ruko, do nahi ek patchwork bag karo');
+    // "Poora dekho" still shows the whole history.
+    assert.deepEqual(card.segments, changed.segments);
+
+    const twice = [...changed.segments, marker, ...heard('clip-draft-sku')];
+    assert.equal(words(latestHeard(twice)), words(heard('clip-draft-sku')));
+  });
+
+  it('reads a bill with no voice change in full, with no stale word limit', () => {
+    assert.deepEqual(sheetHeard({ segments: order }, null), {
+      segments: order,
+      visibleWordLimit: null,
+    });
+    assert.deepEqual(latestHeard(order), order);
   });
 });

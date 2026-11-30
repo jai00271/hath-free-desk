@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { STR } from '../copy/strings';
@@ -16,7 +17,7 @@ import { MAX_PTT_SECONDS } from '../voice/transcribeAdapter';
 import type { MeasurableViewRef } from './GuidedSpotlight';
 import { Icon } from './Icons';
 import { TranscriptBox } from './TranscriptBox';
-import { COLORS, FONT, SIZES, TYPE } from './theme';
+import { COLORS, FONT, NARROW_WIDTH, SIZES, TYPE } from './theme';
 
 interface LiveWorkbenchTabProps {
   queue: QueueCard[];
@@ -69,6 +70,7 @@ export function LiveWorkbenchTab({
   const [typedText, setTypedText] = useState('');
   const [showTypeComposer, setShowTypeComposer] = useState(false);
   const [showDemoClips, setShowDemoClips] = useState(false);
+  const narrow = useWindowDimensions().width < NARROW_WIDTH;
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const hasActiveTranscript = isRecording || segments.length > 0;
   const unbilledCount = queue.filter((q) => !q.processed).length;
@@ -142,7 +144,7 @@ export function LiveWorkbenchTab({
                     ? STR.orders.viewBill(card.customerName)
                     : STR.orders.makeBill(card.customerName)
                 }, ${queueAmount(card.summaryAmountLabel)} ${
-                  card.badgeType === 'paid' ? STR.orders.paid : STR.orders.baaki
+                  card.badgeType === 'paid' ? STR.orders.paid : STR.orders.due
                 }`}
                 onPress={() => onSelectQueueCard(card)}
                 style={({ pressed }) => [
@@ -190,7 +192,7 @@ export function LiveWorkbenchTab({
                       card.badgeType === 'paid' ? styles.tagPaid : styles.tagBaaki,
                     ]}
                   >
-                    {card.badgeType === 'paid' ? STR.orders.paid : STR.orders.baaki}
+                    {card.badgeType === 'paid' ? STR.orders.paid : STR.orders.due}
                   </Text>
                 </View>
               </Pressable>
@@ -255,7 +257,13 @@ export function LiveWorkbenchTab({
               strokeWidth={2.2}
             />
             <View style={styles.talkCopy}>
-              <Text style={[styles.talkTitle, isRecording && styles.talkTextLive]}>
+              <Text
+                style={[
+                  styles.talkTitle,
+                  narrow && styles.talkTitleNarrow,
+                  isRecording && styles.talkTextLive,
+                ]}
+              >
                 {isRecording ? STR.dock.stop : STR.dock.talk}
               </Text>
               <Text style={[styles.talkSub, isRecording && styles.talkTextLive]}>
@@ -417,14 +425,14 @@ const styles = StyleSheet.create({
     width: SIZES.minTarget,
     height: SIZES.minTarget,
     borderRadius: SIZES.radius,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
   playBilled: {
     backgroundColor: COLORS.surface,
     borderWidth: 2,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
   },
   rowMiddle: {
     flex: 1,
@@ -454,7 +462,7 @@ const styles = StyleSheet.create({
   },
   struck: {
     textDecorationLine: 'line-through',
-    textDecorationColor: COLORS.boardBlack,
+    textDecorationColor: COLORS.slate,
   },
   billed: {
     ...FONT.wide,
@@ -519,7 +527,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.ptt,
     borderRadius: 8,
     borderWidth: SIZES.boardEdge,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     backgroundColor: COLORS.boardYellow,
     flexDirection: 'row',
     alignItems: 'center',
@@ -538,6 +546,9 @@ const styles = StyleSheet.create({
     fontSize: Platform.OS === 'web' ? 23 : 22,
     lineHeight: 28,
     color: COLORS.ink,
+  },
+  talkTitleNarrow: {
+    fontSize: TYPE.body,
   },
   talkSub: {
     ...FONT.semi,
@@ -559,7 +570,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.minTarget,
     borderRadius: SIZES.radius,
     borderWidth: 2,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     paddingHorizontal: 12,
     fontSize: TYPE.body,
     color: COLORS.ink,
@@ -568,7 +579,7 @@ const styles = StyleSheet.create({
     width: SIZES.minTarget,
     height: SIZES.minTarget,
     borderRadius: SIZES.radius,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -43,7 +43,7 @@ function resolveCraft(name: string): { kind: CraftKind; bg: string; fg: string; 
   if (lower.includes('indigo') || lower.includes('sling')) {
     return { kind: 'sling', bg: '#E8EAF6', fg: '#2F3A8F', accent: '#BCC2E6' };
   }
-  return { kind: 'generic', bg: '#EEF0F4', fg: '#121212', accent: '#D3D7DD' };
+  return { kind: 'generic', bg: '#EEF0F4', fg: '#1F2E34', accent: '#D3D7DD' };
 }
 
 function CraftArt({ kind, fg, accent, size }: { kind: CraftKind; fg: string; accent: string; size: number }) {

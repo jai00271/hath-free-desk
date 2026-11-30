@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { STR } from '../copy/strings';
 import { DEFAULT_UPI_ID } from '../core/seed';
 import type { MeasurableViewRef } from './GuidedSpotlight';
 import { Icon, type IconName } from './Icons';
-import { COLORS, FONT, SIZES, TYPE } from './theme';
+import { COLORS, FONT, NARROW_WIDTH, SIZES, TYPE } from './theme';
 import { money } from './view';
 
 export type ActiveTab = 'workbench' | 'inventory';
@@ -47,6 +55,7 @@ export function Header({
   onStartTour,
 }: HeaderProps) {
   const [upiDraft, setUpiDraft] = useState(upiId);
+  const narrow = useWindowDimensions().width < NARROW_WIDTH;
 
   useEffect(() => {
     if (panel === 'upi') setUpiDraft(upiId);
@@ -92,15 +101,24 @@ export function Header({
   return (
     <View>
       <View style={styles.appBar}>
+        <Image
+          source={require('../../assets/brand/logo-mark-alpha.png')}
+          style={[styles.logo, narrow && styles.logoNarrow]}
+          accessibilityLabel="Hath-Free Desk"
+        />
         <View style={styles.titleBlock}>
-          <Text style={styles.shopName} numberOfLines={1} accessibilityRole="header">
+          <Text
+            style={[styles.shopName, narrow && styles.shopNameNarrow]}
+            numberOfLines={1}
+            accessibilityRole="header"
+          >
             {storeName}
           </Text>
           <View ref={kpiRef} collapsable={false} style={styles.todayRow}>
             <Text style={styles.today} numberOfLines={1}>
               {STR.header.today} · {STR.header.paid}{' '}
               <Text style={styles.todayPaid}>{money(todayPaidPaise)}</Text> ·{' '}
-              {STR.header.baaki}{' '}
+              {STR.header.due}{' '}
               <Text style={styles.todayBaaki}>{money(todayBaakiPaise)}</Text>
             </Text>
           </View>
@@ -198,7 +216,7 @@ export function Header({
       <View style={styles.tabRow} accessibilityRole="tablist">
         <View style={styles.tabWrap}>{tab('workbench', 'receipt', STR.header.tabBill, 0)}</View>
         <View ref={catalogTabRef} collapsable={false} style={styles.tabWrap}>
-          {tab('inventory', 'package', STR.header.tabSamaan, draftSkuCount)}
+          {tab('inventory', 'package', STR.header.tabStock, draftSkuCount)}
         </View>
       </View>
     </View>
@@ -207,14 +225,23 @@ export function Header({
 
 const styles = StyleSheet.create({
   appBar: {
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingLeft: 18,
+    gap: 8,
+    paddingLeft: 10,
     paddingRight: 4,
     paddingBottom: 4,
+  },
+  logo: {
+    // The 170×118 mark at 40 high.
+    width: 58,
+    height: 40,
+  },
+  logoNarrow: {
+    width: 46,
+    height: 32,
   },
   titleBlock: {
     flex: 1,
@@ -222,9 +249,12 @@ const styles = StyleSheet.create({
   },
   shopName: {
     ...FONT.condensed,
-    fontSize: 21,
+    fontSize: 20,
     lineHeight: 26,
     color: COLORS.surface,
+  },
+  shopNameNarrow: {
+    fontSize: 18,
   },
   todayRow: {
     alignSelf: 'flex-start',
@@ -234,7 +264,7 @@ const styles = StyleSheet.create({
     ...FONT.regular,
     fontSize: 17,
     lineHeight: 24,
-    color: COLORS.onBlackMuted,
+    color: COLORS.onSlateMuted,
     fontVariant: ['tabular-nums'],
   },
   todayPaid: {
@@ -243,7 +273,7 @@ const styles = StyleSheet.create({
   },
   todayBaaki: {
     ...FONT.bold,
-    color: COLORS.onBlackRed,
+    color: COLORS.onSlateRed,
   },
   menuButton: {
     width: SIZES.minTarget,
@@ -258,7 +288,7 @@ const styles = StyleSheet.create({
   panel: {
     backgroundColor: COLORS.surface,
     borderBottomWidth: SIZES.boardEdge,
-    borderBottomColor: COLORS.boardBlack,
+    borderBottomColor: COLORS.slate,
     padding: SIZES.padMd,
     gap: SIZES.padSm,
   },
@@ -288,7 +318,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.minTarget,
     borderRadius: SIZES.radius,
     borderWidth: 2,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     paddingHorizontal: 12,
     fontSize: TYPE.body,
     color: COLORS.ink,
@@ -301,7 +331,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   saveButton: {
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
   },
   saveText: {
     ...FONT.bold,
@@ -355,7 +385,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: TYPE.label,
     color: COLORS.surface,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     borderRadius: 3,
     overflow: 'hidden',
     paddingHorizontal: 5,
@@ -368,7 +398,7 @@ const styles = StyleSheet.create({
     height: 4,
     borderTopLeftRadius: 2,
     borderTopRightRadius: 2,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
   },
   pressed: {
     opacity: 0.78,

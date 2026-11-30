@@ -58,7 +58,7 @@ describe('station board and bill sheet display rules', () => {
     assert.equal(isFullyPaid({ totalPaise: 82000, baakiPaise: 100 }), false);
   });
 
-  it('keeps "Thode mile" selected while its amount passes through 0 or the full total', () => {
+  it('keeps "Part paid" selected while its amount passes through 0 or the full total', () => {
     assert.equal(payChoice(82000, 0, false), 'baaki');
     assert.equal(payChoice(82000, 82000, false), 'paid');
     assert.equal(payChoice(82000, 40000, false), 'part');
@@ -75,7 +75,7 @@ describe('station board and bill sheet display rules', () => {
   });
 });
 
-describe('bill sheet "Suna" card on Bolke badlo', () => {
+describe('bill sheet "Heard" card on Edit by voice', () => {
   const seed = createSeedState();
   const heard = (id: string) => {
     const clip = DEMO_CLIPS.find((c) => c.id === id)!;
@@ -97,7 +97,7 @@ describe('bill sheet "Suna" card on Bolke badlo', () => {
     const card = sheetHeard(changed, null);
     assert.equal(card.visibleWordLimit, null);
     assert.equal(words(latestHeard(card.segments)), 'Ruko, do nahi ek patchwork bag karo');
-    // "Poora dekho" still shows the whole history.
+    // "See all" still shows the whole history.
     assert.deepEqual(card.segments, changed.segments);
 
     const twice = [...changed.segments, marker, ...heard('clip-draft-sku')];

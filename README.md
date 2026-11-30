@@ -43,7 +43,8 @@ This repository is set up for parallel development across multiple human contrib
 
 ## Live Web Preview
 
-- **Shareable Demo URL (GitHub Pages):** https://jai00271.github.io/hath-free-desk/
+- **Landing page (GitHub Pages):** https://jai00271.github.io/hath-free-desk/ (source: `web/landing/`)
+- **Shareable demo app:** https://jai00271.github.io/hath-free-desk/app/
 - Re-deploy after changes with `npm run deploy:pages`.
 
 ## Architecture & Local Setup

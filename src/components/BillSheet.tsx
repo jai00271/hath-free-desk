@@ -27,6 +27,7 @@ import { DEFAULT_UPI_ID } from '../core/seed';
 import type { ActiveBill } from '../core/types';
 import { Icon } from './Icons';
 import { ProductSwatch } from './ProductSwatch';
+import { BoardLabel } from './StationBoard';
 import { TranscriptBox } from './TranscriptBox';
 import { COLORS, FONT, SIZES, TYPE } from './theme';
 import { useFlip } from './useFlip';
@@ -211,11 +212,12 @@ export function BillSheet({
 
   const paymentSegments: Array<{ id: PayChoice; label: string }> = [
     { id: 'paid', label: STR.sheet.allPaid },
-    { id: 'baaki', label: STR.sheet.allBaaki },
+    { id: 'baaki', label: STR.sheet.unpaid },
     { id: 'part', label: STR.sheet.partPaid },
   ];
+  const halfPaise = Math.round(bill.totalPaise / 2);
   const quickPay = [
-    { label: STR.sheet.half, paise: Math.round(bill.totalPaise / 2) },
+    { label: STR.sheet.half(money(halfPaise)), paise: halfPaise },
     { label: STR.sheet.plus100, paise: bill.paidPaise + 10000 },
     { label: STR.sheet.plus200, paise: bill.paidPaise + 20000 },
   ];
@@ -268,7 +270,7 @@ export function BillSheet({
         <Text style={styles.cardTitle} accessibilityRole="header">
           {STR.sheet.items(bill.items.length)}
         </Text>
-        <Text style={styles.itemsColumn}>{STR.sheet.rupees}</Text>
+        <Text style={styles.itemsColumn}>{STR.sheet.amount}</Text>
       </View>
       {bill.items.map((line) => {
         const step = line.unit === 'kg' ? 0.5 : 1;
@@ -465,12 +467,7 @@ export function BillSheet({
               <View style={styles.stripLeft}>
                 {bill.confirmed ? (
                   <View style={styles.stripLabelRow}>
-                    <Text style={styles.stripHindi}>
-                      {STR.board[sendFailed ? 'locked' : 'sent'].hi}
-                    </Text>
-                    <Text style={styles.stripLabel}>
-                      {STR.board[sendFailed ? 'locked' : 'sent'].latin}
-                    </Text>
+                    <BoardLabel state={sendFailed ? 'locked' : 'sent'} />
                   </View>
                 ) : (
                   <Text style={styles.stripLabel}>{STR.sheet.total}</Text>
@@ -481,7 +478,7 @@ export function BillSheet({
               </View>
               <View style={styles.stripRight}>
                 <Text style={[styles.tag, fullyPaid ? styles.tagPaid : styles.tagBaaki]}>
-                  {fullyPaid ? STR.sheet.paidTag : STR.sheet.baakiTag(money(bill.baakiPaise))}
+                  {fullyPaid ? STR.sheet.paidTag : STR.sheet.dueTag(money(bill.baakiPaise))}
                 </Text>
                 <Text style={styles.stripPaid}>
                   {STR.sheet.paidAmount(money(bill.paidPaise))}
@@ -557,30 +554,30 @@ export function BillSheet({
                   compact
                 />
 
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onVoiceUndoMicPress}
+                  style={({ pressed }) => [
+                    styles.voiceButton,
+                    isRecording && styles.voiceButtonLive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Icon name={isRecording ? 'stop' : 'mic'} size={24} color={COLORS.surface} />
+                  <Text style={styles.voiceText}>
+                    {isRecording
+                      ? STR.sheet.stopVoice(recordingSeconds)
+                      : STR.sheet.changeByVoice}
+                  </Text>
+                </Pressable>
                 <View style={styles.buttonRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={onVoiceUndoMicPress}
-                    style={({ pressed }) => [
-                      styles.voiceButton,
-                      isRecording && styles.voiceButtonLive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Icon name={isRecording ? 'stop' : 'mic'} size={24} color={COLORS.surface} />
-                    <Text style={styles.voiceText}>
-                      {isRecording
-                        ? STR.sheet.stopVoice(recordingSeconds)
-                        : STR.sheet.changeByVoice}
-                    </Text>
-                  </Pressable>
                   {quickFix ? (
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => onChangeLineQty(quickFix.id, 1)}
                       style={({ pressed }) => [
                         styles.outlineButton,
-                        styles.quickFixButton,
+                        styles.rowButton,
                         pressed && styles.pressed,
                       ]}
                     >
@@ -591,15 +588,14 @@ export function BillSheet({
                   ) : null}
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={STR.sheet.cancelBill}
                     onPress={() => onQuickVoiceCommand('Cancel karo')}
                     style={({ pressed }) => [
                       styles.outlineButton,
-                      styles.cancelButton,
+                      styles.rowButton,
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.cancelText}>{STR.sheet.cancel}</Text>
+                    <Text style={styles.cancelText}>{STR.sheet.cancelBill}</Text>
                   </Pressable>
                 </View>
 
@@ -608,7 +604,10 @@ export function BillSheet({
 
                 {bill.totalPaise > 0 ? (
                   <View style={styles.card}>
-                    <Text style={styles.cardTitle}>{STR.sheet.payTitle}</Text>
+                    <View style={styles.cardHeader}>
+                      <Text style={styles.cardTitle}>{STR.sheet.payTitle}</Text>
+                      <Text style={styles.cardHint}>{STR.sheet.payAsk(bill.customerName)}</Text>
+                    </View>
                     <View style={styles.segments}>
                       {paymentSegments.map((segment) => {
                         const selected = choice === segment.id;
@@ -676,6 +675,10 @@ export function BillSheet({
                               <Text style={styles.outlineText}>{quick.label}</Text>
                             </Pressable>
                           ))}
+                        </View>
+                        <View style={styles.dueRow}>
+                          <Text style={styles.dueLabel}>{STR.sheet.stillDue}</Text>
+                          <Text style={styles.dueAmount}>{money(bill.baakiPaise)}</Text>
                         </View>
                       </>
                     ) : null}
@@ -793,7 +796,7 @@ const styles = StyleSheet.create({
     width: SIZES.minTarget,
     height: SIZES.minTarget,
     borderRadius: SIZES.radius,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -827,7 +830,7 @@ const styles = StyleSheet.create({
     marginHorizontal: SIZES.padMd,
     backgroundColor: COLORS.boardYellow,
     borderWidth: SIZES.boardEdge,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     borderRadius: SIZES.radius,
     paddingHorizontal: 14,
     paddingVertical: 6,
@@ -845,12 +848,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  stripHindi: {
-    ...FONT.hindi,
-    fontSize: 18,
-    lineHeight: 26,
-    color: COLORS.ink,
   },
   stripLabel: {
     ...FONT.wide,
@@ -926,10 +923,9 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   voiceButton: {
-    flex: 1.5,
     minHeight: SIZES.minTarget,
     borderRadius: SIZES.radius,
-    backgroundColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -950,12 +946,6 @@ const styles = StyleSheet.create({
   centered: {
     flexShrink: 1,
     textAlign: 'center',
-  },
-  quickFixButton: {
-    flex: 1.2,
-  },
-  cancelButton: {
-    marginLeft: SIZES.padSm,
   },
   cancelText: {
     ...FONT.bold,
@@ -1099,8 +1089,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   stockButtonOn: {
-    backgroundColor: COLORS.boardBlack,
-    borderColor: COLORS.boardBlack,
+    backgroundColor: COLORS.slate,
+    borderColor: COLORS.slate,
   },
   stockText: {
     ...FONT.semi,
@@ -1150,7 +1140,7 @@ const styles = StyleSheet.create({
   segments: {
     flexDirection: 'row',
     borderWidth: 2,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     borderRadius: SIZES.radius,
     overflow: 'hidden',
   },
@@ -1163,7 +1153,7 @@ const styles = StyleSheet.create({
   },
   segmentDivider: {
     borderLeftWidth: 2,
-    borderLeftColor: COLORS.boardBlack,
+    borderLeftColor: COLORS.slate,
   },
   segmentText: {
     ...FONT.bold,
@@ -1174,18 +1164,15 @@ const styles = StyleSheet.create({
     color: COLORS.surface,
   },
   paidRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    gap: 4,
   },
   rupeeBox: {
-    flex: 1,
     minHeight: SIZES.minTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     borderWidth: 2,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     borderRadius: SIZES.radius,
     paddingLeft: 12,
   },
@@ -1225,7 +1212,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderWidth: 2.5,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     borderRadius: SIZES.radius,
   },
   upiAddText: {
@@ -1238,7 +1225,7 @@ const styles = StyleSheet.create({
     padding: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: SIZES.boardEdge,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     borderRadius: SIZES.radius,
   },
   upiIdText: {
@@ -1286,6 +1273,25 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: COLORS.ink,
   },
+  dueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: COLORS.hairline,
+    paddingTop: 10,
+  },
+  dueLabel: {
+    ...FONT.semi,
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+  },
+  dueAmount: {
+    ...FONT.heavy,
+    fontSize: TYPE.amount,
+    color: COLORS.signalRed,
+    fontVariant: ['tabular-nums'],
+  },
   phoneLabel: {
     ...FONT.semi,
     fontSize: 18,
@@ -1311,7 +1317,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.ptt,
     borderRadius: 8,
     borderWidth: SIZES.boardEdge,
-    borderColor: COLORS.boardBlack,
+    borderColor: COLORS.slate,
     backgroundColor: COLORS.boardYellow,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1356,5 +1362,5 @@ const styles = StyleSheet.create({
 const segmentSelected = StyleSheet.create({
   paid: { backgroundColor: COLORS.signalGreen },
   baaki: { backgroundColor: COLORS.signalRed },
-  part: { backgroundColor: COLORS.boardBlack },
+  part: { backgroundColor: COLORS.slate },
 });

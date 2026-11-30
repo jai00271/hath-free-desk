@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hath-Free Desk · Bill by voice at your counter</title>
+<meta name="description" content="A voice billing desk for small shops in India. Say the order, check the bill, send it on WhatsApp with a payment link to your UPI ID. No typing, ₹0 fees.">
+<link rel="icon" href="logo-mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..125,400..800&family=Anek+Latin:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--slate:#1F2E34;--slate-line:#2F424A;--slate-ink:#C9D3D7;--gold:#DCA458;--y:#FFC20E;--ink:#121212;--g:#EDEFF2;--r:#BE1E17;--gr:#0A7438;--bl:#0B4EA2;--blt:#E4ECF8;--mu:#4A4F57;--hr:#D3D7DD}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--slate);scroll-behavior:smooth;scrollbar-color:#4A5B62 var(--slate);scroll-padding-top:84px}
+body{margin:0;background:var(--g);color:var(--ink);font:400 19px/1.5 "Anek Latin",system-ui,sans-serif;font-variation-settings:"wdth" 96;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+::selection{background:var(--y);color:var(--ink)}
+:focus-visible{outline:3px solid var(--y);outline-offset:3px;border-radius:4px}
+.board :focus-visible,.mini :focus-visible{outline-color:var(--slate)}
+.board ::selection,.mini ::selection{background:var(--slate);color:#fff}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 40px}
+.dev{font-family:"Anek Devanagari","Anek Latin",sans-serif}
+.i{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* nav */
+.nav{background:var(--slate);color:#fff;position:sticky;top:0;z-index:10;border-bottom:1px solid var(--slate-line)}
+.nav .wrap{height:76px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;min-height:44px;gap:10px;text-decoration:none;font-weight:700;font-size:23px;font-variation-settings:"wdth" 86;margin-right:auto}
+.brand img{height:40px;width:auto;display:block}
+.nav nav{display:flex;gap:26px;font-size:18px;font-weight:600}
+.nav nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--slate-ink)}
+.nav nav a:hover{color:#fff;text-decoration:underline}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 24px;border-radius:7px;font:inherit;font-weight:800;font-size:20px;text-decoration:none;white-space:nowrap;transition:transform .25s cubic-bezier(.16,1,.3,1),box-shadow .25s cubic-bezier(.16,1,.3,1)}
+.btn.y{background:var(--y);color:var(--ink);box-shadow:0 2px 6px -2px rgba(0,0,0,.35)}
+.btn.y:hover{transform:translateY(-2px);box-shadow:0 10px 18px -8px rgba(0,0,0,.55)}
+.btn.k{background:var(--slate);color:var(--y);box-shadow:0 2px 6px -2px rgba(0,0,0,.3)}
+.btn.k:hover{transform:translateY(-2px);box-shadow:0 10px 18px -8px rgba(0,0,0,.5)}
+.btn.big{min-height:64px;font-size:22px;padding:0 30px}
+
+/* hero: what she says, above the bill it becomes */
+.hero{background:var(--slate);color:#fff;padding:60px 0 76px}
+.hero .top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:end}
+.hero h1{font-size:70px;line-height:1;letter-spacing:-.015em;font-weight:800;font-variation-settings:"wdth" 84;margin:0;text-wrap:balance}
+.lede{font-size:21px;line-height:1.5;color:var(--slate-ink);margin:0 0 24px;max-width:46ch}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 26px}
+.cta .link{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:600;font-size:19px}
+.note{margin:12px 0 0;font-size:17px;color:var(--slate-ink)}
+.demo{margin:64px 0 0;display:grid;gap:18px}
+.speech{margin:0;font-size:33px;line-height:1.36;font-weight:500;font-variation-settings:"wdth" 92;color:#fff;text-wrap:pretty}
+.speech s{color:#8FA0A7;text-decoration-color:#FF7A6E;text-decoration-thickness:3px}
+.speech mark{background:var(--blt);color:var(--bl);font-weight:700;border-radius:4px;padding:0 6px}
+.said{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;font-size:17px;color:var(--slate-ink)}
+.said .who{display:inline-flex;align-items:center;gap:8px;margin-right:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:700;padding:4px 10px;border-radius:4px}
+.chip .i{width:16px;height:16px}
+.chip.ban{background:#2E4048;color:#E3E9EC}
+.chip.mem{background:var(--blt);color:var(--bl)}
+.board{background:var(--y);color:var(--ink);border:3px solid var(--ink);border-radius:8px;padding:14px 24px 20px;perspective:900px}
+.board-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:9px;flex-wrap:wrap}
+.board-head .lat{font-size:18px;font-weight:800;letter-spacing:.1em;font-variation-settings:"wdth" 112}
+.board-head .dev{font-size:18px;font-weight:600}
+.board-head .src{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:17px;font-weight:600}
+.row{display:grid;grid-template-columns:200px minmax(0,1fr) auto auto;grid-template-areas:"who items total status";gap:32px;align-items:end;padding-top:12px}
+.row > *{transform-origin:50% 0}
+.col{display:block;font-size:15px;font-weight:800;letter-spacing:.12em;font-variation-settings:"wdth" 112;margin-bottom:6px}
+.c-who{grid-area:who}.c-items{grid-area:items}.c-total{grid-area:total}.c-status{grid-area:status}
+.c-who b{font-size:36px;font-weight:800;line-height:1;font-variation-settings:"wdth" 86}
+.items{list-style:none;margin:0;padding:0;font-size:22px;font-weight:600;line-height:1.35}
+.items li{display:flex;justify-content:space-between;gap:24px;max-width:430px}
+.items b{font-weight:800}
+.c-total b{display:block;font-size:66px;font-weight:800;line-height:.86;font-variation-settings:"wdth" 104}
+.tag{display:inline-block;background:var(--r);color:#fff;font-size:19px;font-weight:800;letter-spacing:.08em;padding:5px 11px 4px;border-radius:3px;font-variation-settings:"wdth" 110}
+@media (prefers-reduced-motion:no-preference){
+  .board .row > *{animation:flap .6s cubic-bezier(.16,1,.3,1) backwards}
+  .board .c-items{animation-delay:.08s}.board .c-total{animation-delay:.16s}.board .c-status{animation-delay:.24s}
+  @keyframes flap{from{transform:rotateX(-80deg);opacity:.3}to{transform:none;opacity:1}}
+}
+
+/* sections */
+.sec{padding:92px 0}
+.sec h2{font-size:46px;line-height:1.06;font-weight:800;font-variation-settings:"wdth" 86;margin:0 0 40px;letter-spacing:-.01em;text-wrap:balance;max-width:22ch}
+
+/* three steps on one line */
+.line{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;position:relative}
+.line::before{content:"";position:absolute;left:27px;right:calc((100% - 72px) / 3 - 27px);top:24px;height:6px;background:var(--slate);border-radius:3px}
+.stop{position:relative;display:grid;gap:16px;align-content:start}
+.no{width:54px;height:54px;border-radius:50%;background:var(--y);border:5px solid var(--slate);display:grid;place-items:center;font-weight:800;font-size:22px;position:relative}
+.mini{background:var(--y);border:3px solid var(--ink);border-radius:7px;padding:8px 14px 10px;max-width:310px}
+.mini .bl{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:800;letter-spacing:.09em;font-variation-settings:"wdth" 110}
+.mini .bl .dev{letter-spacing:0;font-size:15px;font-weight:600;font-variation-settings:normal}
+.mini .m{font-size:25px;font-weight:800;margin-top:2px;display:flex;align-items:center;gap:9px}
+.lamp-dot{width:12px;height:12px;border-radius:50%;background:var(--r);box-shadow:0 0 0 3px rgba(190,30,23,.25)}
+.stop h3{font-size:27px;line-height:1.1;margin:6px 0 0;font-weight:800;font-variation-settings:"wdth" 88}
+.stop p{margin:0;color:var(--mu);font-size:19px;max-width:34ch}
+
+/* made for the counter */
+.phone{background:#fff}
+.phone .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:56px;align-items:center}
+.phone h2{margin-bottom:28px}
+.spec{margin:0}
+.spec div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--hr)}
+.spec div:last-child{border-bottom:1px solid var(--hr)}
+.spec dt{font-weight:800;font-size:21px;line-height:1.3}
+.spec dd{margin:0;color:var(--mu)}
+.duo{display:flex;gap:18px;align-items:flex-start}
+.shot{display:block;width:266px;height:auto;border:7px solid #0F191D;border-radius:30px;background:#0F191D;box-shadow:0 26px 50px -24px rgba(15,23,42,.5)}
+.shot + .shot{margin-top:90px}
+
+/* what it handles: a timetable */
+.tt{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:3px solid var(--slate);border-radius:8px;overflow:hidden}
+.tt thead th{background:var(--slate);color:#fff;font-size:15px;letter-spacing:.12em;text-align:left;padding:13px 22px;font-weight:800;font-variation-settings:"wdth" 112}
+.tt td,.tt tbody th{padding:17px 22px;border-top:1px solid var(--hr);text-align:left;vertical-align:top;font-size:19px}
+.tt tbody tr:first-child > *{border-top:0}
+.tt tbody th{font-size:21px;font-weight:800;white-space:nowrap;width:330px}
+.tt tbody th span{display:inline-flex;align-items:center;gap:12px}
+.tt tbody th .i{color:var(--slate)}
+.tt td{color:var(--mu)}
+
+/* close */
+.close{background:var(--slate);padding:76px 0}
+.close .board{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 28px;align-items:end;padding:16px 28px 24px}
+.close h2{font-size:44px;line-height:1.04;margin:4px 0 6px;font-weight:800;font-variation-settings:"wdth" 86}
+.close p{margin:0;font-size:20px;font-weight:600}
+.close p.dev{font-size:18px;margin-bottom:10px}
+.foot{background:var(--slate);color:var(--slate-ink);padding:36px 0 52px;border-top:1px solid var(--slate-line)}
+.foot .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:24px 44px}
+.foot img{width:190px;height:auto;display:block}
+.foot p{margin:0;font-size:17px;max-width:56ch}
+
+@media (max-width:980px){
+  .hero .top{grid-template-columns:minmax(0,1fr);gap:24px}
+  .phone .wrap{grid-template-columns:minmax(0,1fr)}
+  .duo{justify-content:center}
+}
+@media (max-width:700px){
+  body{font-size:18px}
+  .wrap{padding:0 16px}
+  .nav .wrap{height:64px;gap:12px}
+  .nav nav{display:none}
+  .brand{font-size:20px;gap:8px}.brand img{height:32px}
+  .nav .btn{min-height:48px;font-size:18px;padding:0 16px}
+  .hero{padding:24px 0 44px}
+  .hero h1{font-size:46px}
+  .lede{font-size:19px}
+  .cta .btn{width:100%}
+  .cta .link{display:none}
+  .note{margin-top:8px;font-size:16px}
+  .demo{margin-top:24px;gap:14px}
+  .speech{font-size:23px}
+  .board{padding:12px 14px 16px}
+  .board-head .src{margin-left:0;width:100%;font-size:16px}
+  .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who status" "items items" "total total";gap:14px 12px}
+  .c-who b{font-size:30px}
+  .items{font-size:20px}
+  .items li{max-width:none}
+  .c-total b{font-size:56px}
+  .sec{padding:60px 0}
+  .sec h2{font-size:33px;margin-bottom:26px}
+  .line{grid-template-columns:minmax(0,1fr);gap:30px}
+  .line::before{display:none}
+  .stop:not(:last-child)::before{content:"";position:absolute;left:24px;top:27px;bottom:-57px;width:6px;background:var(--slate)}
+  .stop{grid-template-columns:54px minmax(0,1fr);column-gap:16px;row-gap:10px}
+  .stop .no{grid-row:1/4}
+  .stop h3{font-size:24px;margin:0}
+  .spec div{grid-template-columns:minmax(0,1fr);gap:2px}
+  .duo{flex-direction:column;align-items:center;gap:20px}
+  .shot{width:min(100%,300px);border-width:5px;border-radius:24px}
+  .shot + .shot{margin-top:0}
+  .tt thead{display:none}
+  .tt tbody th{display:block;white-space:normal;width:auto;padding:16px 16px 2px;border-top:1px solid var(--hr)}
+  .tt td{display:block;border-top:0;padding:0 16px 16px 52px;font-size:18px}
+  .close{padding:52px 0}
+  .close .board{grid-template-columns:minmax(0,1fr);padding:14px 16px 18px}
+  .close h2{font-size:34px}
+  .close .btn{width:100%}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></symbol>
+<symbol id="i-micoff" viewBox="0 0 24 24"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 3v18l3-2 2.5 2 2.5-2 2.5 2 2.5-2 3 2V3z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="14" y2="12"/></symbol>
+<symbol id="i-slash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+<symbol id="i-wa" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+</svg>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo-mark-alpha.png" alt="" width="58" height="40">Hath-Free Desk</a>
+    <nav aria-label="Page"><a href="#how">How it works</a><a href="#what">What it does</a></nav>
+    <a class="btn y" href="./app/">Open the app</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div class="top">
+        <h1>Say the order once. The bill is ready.</h1>
+        <div>
+          <p class="lede">A voice billing desk for small shops in India. Press the yellow button, say the order the way you talk, and send the bill on WhatsApp with a payment link to your UPI ID. No typing. ₹0 fees.</p>
+          <div class="cta"><a class="btn y big" href="./app/">Open the app<svg class="i" viewBox="0 0 24 24"><use href="#i-chev"/></svg></a><a class="link" href="#how">See how it works</a></div>
+          <p class="note">In this web demo, the talk button plays recorded orders.</p>
+        </div>
+      </div>
+
+      <figure class="demo" aria-label="Example: what the shopkeeper said, and the bill it became">
+        <blockquote class="speech">“Haan Ritu ji ka bill bana do, do patchwork bag teen sau pachas wale… <s>arey Kiran, woh blue waala thaan peeche rakh de</s> …aur aadha kilo <mark>kacha cotton</mark> bhi jod do.”</blockquote>
+        <figcaption class="said"><span class="who"><svg class="i" viewBox="0 0 24 24"><use href="#i-mic"/></svg>Demo clip “Counter + Banter” from the app</span><span class="chip ban"><svg class="i" viewBox="0 0 24 24"><use href="#i-slash"/></svg>Chit-chat removed</span><span class="chip mem"><svg class="i" viewBox="0 0 24 24"><use href="#i-spark"/></svg>kacha cotton = Cotton Filling</span></figcaption>
+        <div class="board">
+          <div class="board-head"><span class="lat">BILL READY</span><span class="dev">बिल तैयार</span><span class="src"><svg class="i" viewBox="0 0 24 24"><use href="#i-vol"/></svg>Read back to you out loud</span></div>
+          <div class="row">
+            <div class="c-who"><span class="col">CUSTOMER</span><b>Ritu ji</b></div>
+            <div class="c-items"><span class="col">ITEMS</span><ul class="items"><li>2 × Patchwork Tote <b>₹700</b></li><li>½ kg Cotton Filling <b>₹120</b></li></ul></div>
+            <div class="c-total"><span class="col">TOTAL</span><b>₹820</b></div>
+            <div class="c-status"><span class="col">STATUS</span><span class="tag">DUE</span></div>
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec how" id="how">
+    <div class="wrap">
+      <h2>Three steps at the counter</h2>
+      <ol class="line">
+        <li class="stop"><span class="no">1</span><div class="mini"><div class="bl">LISTENING <span class="dev">सुन रहा है</span></div><div class="m"><span class="lamp-dot"></span>4 sec of 10</div></div><h3>Press and speak</h3><p>Press the yellow button and say the order. The mic stays off until you press it, and stops after 10 seconds.</p></li>
+        <li class="stop"><span class="no">2</span><div class="mini"><div class="bl">BILL READY <span class="dev">बिल तैयार</span></div><div class="m">Ritu ji · ₹820</div></div><h3>Check the bill</h3><p>Side talk it recognises is struck out, and short names become your item names. Every rupee is added up in code, never guessed by AI.</p></li>
+        <li class="stop"><span class="no">3</span><div class="mini"><div class="bl">SENT <span class="dev">भेज दिया</span></div><div class="m">Ritu ji · ₹820</div></div><h3>Confirm and send</h3><p>One tap opens your own WhatsApp with the bill and a payment link to your UPI ID. Stock and dues update once.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec phone">
+    <div class="wrap">
+      <div>
+        <h2>Made for a phone on a stand, two feet away</h2>
+        <dl class="spec">
+          <div><dt>Big text</dt><dd>On the billing screen and the bill, names and totals are 20 px and up, for reading in daylight.</dd></div>
+          <div><dt>Big buttons</dt><dd>Buttons for billing are at least 56 px, for wet or busy hands.</dd></div>
+          <div><dt>One yellow thing</dt><dd>Yellow marks what to look at next: the status board, the talk button and Confirm.</dd></div>
+          <div><dt>Mic off, in words</dt><dd>The talk button says “Mic off” whenever it is not listening.</dd></div>
+        </dl>
+      </div>
+      <div class="duo">
+        <img class="shot" src="app-bill.webp" alt="The app's Bill screen: Ritu ji's bill for ₹820 is ready, with Undo and View bill" width="390" height="844" loading="lazy">
+        <img class="shot" src="app-sent.webp" alt="The sent bill for Ritu ji: ₹820 due, with the WhatsApp message listing Total, Paid and Due" width="390" height="844" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="sec what" id="what">
+    <div class="wrap">
+      <h2>What it handles for you</h2>
+      <table class="tt">
+        <thead><tr><th scope="col">AT THE COUNTER</th><th scope="col">WHAT HATH-FREE DESK DOES</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-wa"/></svg>WhatsApp orders</span></th><td>Customer voice orders wait in one list (sample orders in this prototype). Tap one to turn it into a bill.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-slash"/></svg>Chit-chat</span></th><td>Side talk like the example above is struck out and left off the bill. Check the bill before you send it.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-spark"/></svg>Your short names</span></th><td>Say “kacha cotton” and it bills Cotton Filling.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-receipt"/></svg>Exact money</span></th><td>Totals, payments and dues are worked out in code, to the paisa.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-undo"/></svg>Mistakes</span></th><td>Say the change, like “Ruko, do nahi ek patchwork bag karo”, or tap Undo.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-camera"/></svg>New items</span></th><td>Add an item by voice now, and its photo later.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-qr"/></svg>Free to send</span></th><td>Bills go from your own WhatsApp. Add your UPI ID, and the payment link and the app’s QR pay you. No Meta fees.</td></tr>
+          <tr><th scope="row"><span><svg class="i" viewBox="0 0 24 24"><use href="#i-micoff"/></svg>Privacy</span></th><td>The mic is off until you press, and stops within 10 seconds. Your records stay on your device.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="close">
+    <div class="wrap">
+      <div class="board">
+        <div><h2>Try it with a demo order</h2><p class="dev" lang="hi">अभी आज़माएं</p><p>No sign-up. It opens straight on the billing screen. In this web demo, the talk button plays recorded orders.</p></div>
+        <a class="btn k big" href="./app/">Open the app<svg class="i" viewBox="0 0 24 24"><use href="#i-chev"/></svg></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <img src="logo-alpha.png" alt="Hath-Free Desk" width="190" height="112">
+    <p>Made for the Scaler × Wispr Flow Hackathon, Small Business track. Hath-Free Desk is a prototype: it runs in your browser and keeps its records on your device.</p>
+  </div>
+</footer>
+</body>
+</html>

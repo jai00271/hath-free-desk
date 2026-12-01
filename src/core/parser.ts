@@ -50,7 +50,8 @@ const MULTI_WORD_NUMBERS: Array<[RegExp, string]> = [
   [/\b(?:saadhe|sadhe)\s+do\s+(?:kilo|kg)\b/gi, '2.5 kg'],
   [/\b(?:saadhe|sadhe)\s+ek\s+(?:kilo|kg)\b/gi, '1.5 kg'],
   [/\b(?:dedh)\s+(?:kilo|kg)\b/gi, '1.5 kg'],
-  [/\b(?:aadha|adha|half)\s+(?:kilo|kg)\b/gi, '0.5 kg'],
+  [/\b(?:aadha|adha|half)(?:\s+an?)?\s+(?:kilo|kg)\b/gi, '0.5 kg'],
+  [/\b(?:a\s+)?quarter(?:\s+of\s+an?)?\s+kg\b/gi, '0.25 kg'],
   [/\b(?:ek\s+)?(?:pao|pav|paav)(?:\s+(?:kilo|kg))?\b/gi, '0.25 kg'],
   [/\b(?:sawa)\s+(?:kilo|kg)\b/gi, '1.25 kg'],
   [/\b(?:dhai)\s+(?:kilo|kg)\b/gi, '2.5 kg'],
@@ -80,6 +81,44 @@ const SINGLE_WORD_NUMBERS: Array<[RegExp, string]> = [
   [/\b(?:chalis|chaalis)\b/gi, '40'],
   [/\bpachas\b/gi, '50'],
 ];
+
+// Spellings a dictation tool (e.g. Wispr Flow) produces when it tidies up speech.
+const TYPED_FORMS: Array<[RegExp, string]> = [
+  [/\bdo\s+not\b/gi, "don't"], // before "do" becomes 2
+  [/(?<=\d),(?=\d{3}(?!\d)|\d{2},)/g, ''], // 1,500 and 1,00,000
+  [/(?<![a-z])(?:kilograms?|kilos?|kgs)(?![a-z])/gi, 'kg'],
+  [/(\d)\s*kg\b\.?/gi, '$1 kg'],
+  [/(?:₹|\brs\.?|\binr\b)\s*(\d+(?:\.\d+)?)(?:\s*\/-)?/gi, '$1 rupaye'],
+  [/(\d)\s*(?:rupees?|rs)\b/gi, '$1 rupaye'],
+  [/(\d)-(?=(?:wale|wala|wali|waale|waali)\b)/gi, '$1 '],
+  [/\b(\d+)(?:\s*½|\s+1\/2(?![\d/]))/g, '$1.5'],
+  [/½|(?<![\d/.])1\/2(?![\d/])/g, '0.5'],
+  [/¼|(?<![\d/.])1\/4(?![\d/])/g, '0.25'],
+  [/\bone\b/gi, '1'],
+  [/\btwo\b/gi, '2'],
+  [/\bthree\b/gi, '3'],
+  [/\bfour\b/gi, '4'],
+  [/\bfive\b/gi, '5'],
+  [/\bsix\b/gi, '6'],
+  [/\bseven\b/gi, '7'],
+  [/\beight\b/gi, '8'],
+  [/\bnine\b/gi, '9'],
+  [/\bten\b/gi, '10'],
+  [/\beleven\b/gi, '11'],
+  [/\btwelve\b/gi, '12'],
+];
+
+// Other names for catalogue items. Applied only when matching items, never to a new item's name.
+const ITEM_SYNONYMS: Array<[RegExp, string]> = [
+  [/\b(?:raw|kaccha|kachcha|kachha)[\s-]+cotton\b/gi, 'kacha cotton'],
+  [/\bzipper\b/gi, 'zip'],
+  [/\bblock[\s-]+printed\b/gi, 'block print'],
+  [/\b([a-z]+)[\s-]+ji(?:['’]s|\s+ka)?\s+(?:regular|usual)\b/gi, '$1 ji ka regular'],
+];
+
+// "pouch hata do" in Hinglish, or an utterance that opens with "remove ..." / "delete ...".
+const REMOVE_REGEX =
+  /\b(?:hata\s*do|nikal\s*do|remove\s+(?:karo|kar\s*do))\b|^\s*(?:please\s+)?(?:remove|delete)\b(?![\s\S]*\b(?:add|make|change|set|update)\b)/i;
 
 const NON_NAME_WORDS = new Set([
   'haan',
@@ -120,6 +159,18 @@ const NON_NAME_WORDS = new Set([
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Matches a catalogue alias or memory phrase, allowing hyphens between words and a plural ending.
+function aliasPattern(alias: string): string {
+  return `\\b${alias.split(/[\s-]+/).map(escapeRegex).join('[\\s-]+')}(?:es|s)?\\b`;
+}
+
+function normalizeItemText(text: string): string {
+  return ITEM_SYNONYMS.reduce(
+    (out, [pattern, replacement]) => out.replace(pattern, replacement),
+    normalizeHinglishNumbers(text),
+  );
 }
 
 function titleCase(text: string): string {
@@ -167,7 +218,7 @@ export function stripBanter(rawText: string): {
     if (banterSpans.some((s) => overlaps(s, candidate))) continue;
     const snippet = match[0];
     const orderSplit = snippet.search(
-      /\b(?:aur|phir)\s+(?:ek|do|teen|char|paanch|aadha|dedh|pao|paav|\d)/i,
+      /\b(?:aur|phir|and)\s+(?:ek|do|teen|char|paanch|aadha|dedh|pao|paav|half|one|two|three|\d)/i,
     );
     const endIdx = orderSplit > 0 ? match.index + orderSplit : candidate.end;
     const trimmed = rawText.slice(match.index, endIdx).trim();
@@ -224,15 +275,15 @@ function hasAnyKnownItemMention(
   memoryRules: ShopMemoryRule[],
 ): boolean {
   for (const rule of memoryRules) {
-    const phrase = normalizeHinglishNumbers(rule.phrase);
-    if (new RegExp(`\\b${escapeRegex(phrase)}\\b`, 'i').test(normalizedText)) {
+    const phrase = normalizeItemText(rule.phrase);
+    if (new RegExp(aliasPattern(phrase), 'i').test(normalizedText)) {
       return true;
     }
   }
   for (const item of catalog) {
     const names = [item.name, ...item.aliases];
     for (const alias of names) {
-      if (new RegExp(`\\b${escapeRegex(alias)}\\b`, 'i').test(normalizedText)) {
+      if (new RegExp(aliasPattern(alias), 'i').test(normalizedText)) {
         return true;
       }
     }
@@ -246,12 +297,15 @@ export function classifyIntent(
   catalog: CatalogItem[] = [],
   memoryRules: ShopMemoryRule[] = [],
 ): UtteranceIntent {
-  const normalized = normalizeHinglishNumbers(cleanText);
+  const normalized = normalizeItemText(cleanText);
   const mentionsItem = hasAnyKnownItemMention(normalized, catalog, memoryRules);
 
   // Price inquiry (never create a bill for "pouch ka rate kya hai")
   if (
     /\b(rate\s+kya|kya\s+rate|kitne\s+ka|kya\s+price|price\s+kya|bhav\s+kya|how\s+much)\b/i.test(
+      cleanText,
+    ) ||
+    /\bwhat(?:['’]?s|\s+is)\s+(?:the\s+)?(?:price|rate)\b|^\s*(?:price|rate)\s+(?:of|for)\b|\b(?:price|rate)\s*\?/i.test(
       cleanText,
     )
   ) {
@@ -261,6 +315,9 @@ export function classifyIntent(
   // Explicit bill cancel (hata do cancels bill ONLY when no specific item is named)
   if (
     /\b(cancel\s+karo|cancel\s+kar\s+do|bill\s+cancel|bill\s+hata\s+do|rehne\s+do|rehnedo|mat\s+banao)\b/i.test(
+      cleanText,
+    ) ||
+    /\bcancel\s+(?:the\s+|this\s+)?(?:bill|order)\b(?!\s+(?:of|for)\b)|^\s*cancel(?:\s+it)?\s*[.!]*\s*$/i.test(
       cleanText,
     ) ||
     (/\bhata\s+do\b/i.test(cleanText) && !mentionsItem)
@@ -287,14 +344,35 @@ export function classifyIntent(
   }
 
   // Item removal ("ek pouch hata do" / "pouch nikal do")
-  if (mentionsItem && /\b(hata\s+do|nikal\s+do|remove\s+karo)\b/i.test(cleanText)) {
+  if (mentionsItem && REMOVE_REGEX.test(cleanText)) {
+    return 'edit';
+  }
+
+  // Quantity corrections: "make the cotton 3 kg", or a whole utterance like "pouch 2 kar do"
+  const anyItem = `(?:${[
+    ...catalog.flatMap((item) => [item.name, ...item.aliases]),
+    ...memoryRules.map((rule) => rule.phrase),
+  ]
+    .map(aliasPattern)
+    .join('|')})`;
+  if (
+    mentionsItem &&
+    (new RegExp(
+      `\\b(?:make|change|set|update)\\s+(?:the\\s+)?(?:quantity\\s+of\\s+(?:the\\s+)?)?${anyItem}(?:\\s+quantity)?(?:\\s+to)?\\s+\\d`,
+      'i',
+    ).test(normalized) ||
+      new RegExp(
+        `^\\s*${anyItem}\\s+(?:ko\\s+)?\\d+(?:\\.\\d+)?\\s*(?:kg|pcs|pc|pieces|piece)?\\s+(?:kar\\s*do|karo|kar\\s+dijiye)\\s*[.!]*\\s*$`,
+        'i',
+      ).test(normalized))
+  ) {
     return 'edit';
   }
 
   // Explicit edit commands ("Ruko, do nahi ek patchwork bag karo", "badal do", "change karo")
   if (
     /\b(ruko|ki\s+jagah|badal\s+do|change\s+karo)\b/i.test(cleanText) ||
-    (/\b(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\s+nahi\s+(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\b/i.test(
+    (/\b(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\s+nahi[\s,]+(?:ek|do|teen|char|chaar|paanch|panch|\d+(?:\.\d+)?)\b/i.test(
       cleanText,
     ) &&
       /\bkaro\b/i.test(cleanText))
@@ -308,6 +386,13 @@ export function classifyIntent(
 // Stage 3: Normalize Hinglish numbers and weight units cleanly.
 export function normalizeHinglishNumbers(text: string): string {
   let out = text;
+  for (const [pattern, replacement] of TYPED_FORMS) {
+    out = out.replace(pattern, replacement);
+  }
+  out = out.replace(
+    /\b(\d+)\s+and\s+(?:a\s+)?half\s+kg\b/gi,
+    (_m, n) => `${parseInt(n, 10) + 0.5} kg`,
+  );
   for (const [pattern, replacement] of MULTI_WORD_NUMBERS) {
     out = out.replace(pattern, replacement);
   }
@@ -336,7 +421,6 @@ export function normalizeHinglishNumbers(text: string): string {
     },
   );
 
-  out = out.replace(/\b(\d+(?:\.\d+)?)\s*kilo\b/gi, '$1 kg');
   return out.replace(/\s+/g, ' ').trim();
 }
 
@@ -351,20 +435,22 @@ function resolveNegationsAndInlineCorrections(normalizedText: string): string {
     ' ',
   );
 
+  out = out.replace(/\b(?:don['’]?t|do\s+not)\s+(?:need|want|add|send|pack)\b[^,.;!?]*/gi, ' ');
+
   // 2. Inline self-corrections within an order: "2 tote nahi 3 tote" -> "3 tote"
   out = out.replace(
-    /\b\d+(?:\.\d+)?\s+(?:kg|pc|piece|pieces)?\s*[a-z][a-z\s-]{0,24}?\s+nahi\s+(?=\d+(?:\.\d+)?\b)/gi,
+    /\b\d+(?:\.\d+)?\s+(?:kg|pc|piece|pieces)?\s*[a-z][a-z\s-]{0,24}?\s+nahi[\s,]+(?=\d+(?:\.\d+)?\b)/gi,
     '',
   );
 
   // 3. Compact correction: "2 nahi 3 tote" -> "3 tote"
-  out = out.replace(/\b\d+(?:\.\d+)?\s+nahi\s+(?=\d+(?:\.\d+)?\b)/gi, '');
+  out = out.replace(/\b\d+(?:\.\d+)?\s+nahi[\s,]+(?=\d+(?:\.\d+)?\b)/gi, '');
 
   return out.replace(/\s+/g, ' ').trim();
 }
 
 function extractCustomerName(cleanText: string, fallbackName?: string | null): string | null {
-  const rx = /\b([A-Za-z]{2,18})\s+(ji|aunty|uncle|bhai|behen|madam|sir)\b/gi;
+  const rx = /\b([A-Za-z]{2,18})[\s-]+(ji|aunty|uncle|bhai|behen|madam|sir)\b/gi;
   let match: RegExpExecArray | null;
   while ((match = rx.exec(cleanText)) !== null) {
     const candidate = match[1].toLowerCase();
@@ -385,7 +471,7 @@ function extractQuantityForMatch(
   const prefix = normalizedText.slice(Math.max(0, matchStart - 45), matchStart);
 
   if (isEditIntent) {
-    const correction = /(\d+(?:\.\d+)?)\s+nahi\s+(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\s*$/i.exec(
+    const correction = /(\d+(?:\.\d+)?)\s+nahi[\s,]+(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\s*$/i.exec(
       prefix,
     );
     if (correction) {
@@ -396,10 +482,11 @@ function extractQuantityForMatch(
 
   // Ignore price descriptors like "350 wale" without discarding later quantities.
   const cleanedPrefix = prefix.replace(
-    /\d+(?:\.\d+)?\s*(?:wale|wali|waale|waali|rupaye|rupaiye|rs)\b/gi,
+    /\d+(?:\.\d+)?\s*(?:(?:rupaye|rupaiye|rs)(?:\s+(?:wale|wala|wali|waale|waali|each))?|wale|wala|wali|waale|waali)\b|\d{3,}\s*each\b/gi,
     '',
   );
-  const qtyRegex = /(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\s*(?:ka|ke|ki)?\s*$/i;
+  const qtyRegex =
+    /(\d+(?:\.\d+)?)\s*(kg|pcs|pc|pieces|piece)?\s*(?:ka|ke|ki|of|x|×|more)?(?:\s+the)?\s*$/i;
   const qtyMatch = qtyRegex.exec(cleanedPrefix);
   if (qtyMatch) {
     const value = parseFloat(qtyMatch[1]);
@@ -408,9 +495,10 @@ function extractQuantityForMatch(
     }
   }
 
-  // Fallback: check immediate trailing quantity like "cotton 0.25 kg" or "tote 3"
-  const suffix = normalizedText.slice(matchEnd, Math.min(normalizedText.length, matchEnd + 28));
-  const trailingMatch = /^\s+(\d+(?:\.\d+)?)\s*(kg|pc|piece|pieces)?\b(?!\s*(?:wale|wali|waale|waali|rupaye|rupaiye|rs|de\s+diye|diye|paid|cash))/i.exec(
+  // Fallback: check immediate trailing quantity like "cotton 0.25 kg", "tote: 3" or "pouch x 2"
+  let suffix = normalizedText.slice(matchEnd, Math.min(normalizedText.length, matchEnd + 28));
+  if (isEditIntent) suffix = suffix.replace(/^(?:\s+(?:ko|quantity))*(?:\s+to\b)?/i, '');
+  const trailingMatch = /^(?:\s*[:=×–—-]\s*|\s+(?:x\s*)?)(\d+(?:\.\d+)?)\s*(kg|pcs|pc|pieces|piece)?\b(?!\s*(?<=\d{3}\s*)each|\s*(?:wale|wala|wali|waale|waali|rupaye|rupaiye|rs|de\s+diye|diye|paid|cash))/i.exec(
     suffix,
   );
   if (trailingMatch) {
@@ -428,11 +516,11 @@ function detectPaymentStatus(
   totalPaise: number,
 ): { paymentStatus: PaymentStatus; paidPaise: number; baakiPaise: number } {
   const futureBaaki =
-    /\b(shaam\s+ko|kal\s+(?:dungi|dunga|kar)|baad\s+mein|udhaar|baaki|kar\s+dungi|kar\s+dunga|de\s+dungi|de\s+dunga)\b/i.test(
+    /\b(shaam\s+ko|kal\s+(?:dungi|dunga|kar)|baad\s+mein|udhaar|baaki|kar\s+dungi|kar\s+dunga|de\s+dungi|de\s+dunga|not\s+(?:yet\s+)?(?:been\s+)?paid|(?:has|have)n['’]?t\s+paid|will\s+(?:be\s+)?(?:pay|paid)|pay\s+later|paid\s+later|payment\s+(?:pending|later)|paid\s+nahi)\b/i.test(
       normalizedText,
     );
   const completedPaid =
-    /\b(upi\s+kar\s+diye|kar\s+diye|kar\s+diya|bhej\s+diye|bhej\s+diya|de\s+diye|de\s+diya|abhi\s+pay|paid|mil\s+gaye|payment\s+ho\s+gaya|upi\s+ho\s+gaya|pay\s+ho\s+gaya)\b/i.test(
+    /\b(upi\s+kar\s+diye|kar\s+diye|kar\s+diya|bhej\s+diye|bhej\s+diya|de\s+diye|de\s+diya|abhi\s+pay|paid|mil\s+gaye|payment\s+ho\s+gaya|upi\s+ho\s+gaya|pay\s+ho\s+gaya|payment\s+done|upi\s+done)\b/i.test(
       normalizedText,
     );
 
@@ -440,7 +528,9 @@ function detectPaymentStatus(
   const partialMatch =
     /\b(\d+(?:\.\d+)?)\s*(?:rs\.?|rupaye|rupaiye)?\s*(?:abhi\s+)?(?:(?:de|kar|cash)\s+(?:diye|diya)|diye|diya|paid|cash)\b/i.exec(
       normalizedText,
-    );
+    ) ??
+    // English word order: "paid 500 rupees", "paid 500."
+    /\bpaid\s+(\d+(?:\.\d+)?\s*(?=rupaye\b)|\d{2,}(?=\s*(?:[.!]|$)))/i.exec(normalizedText);
   if (partialMatch && !/\b(?:wale|wali|waale|rupaye\s+wala)\b/i.test(partialMatch[0])) {
     const paidRupees = parseFloat(partialMatch[1]);
     if (Number.isFinite(paidRupees) && paidRupees > 0) {
@@ -480,7 +570,10 @@ function parseDraftSku(normalizedText: string): {
       /^.*?\b(?:naya\s+item\s+save\s+karo|naya\s+item|new\s+item|draft\s+sku|item\s+save\s+karo)\b[,:\s-]*/i,
       '',
     )
-    .replace(/\bphoto\s+baad\s+mein.*$/i, '')
+    .replace(
+      /\b(?:(?:i\s+will|i['’]ll)\s+)?(?:add\s+(?:the\s+|a\s+)?)?photo\s+(?:baad\s+mein|later).*$/i,
+      '',
+    )
     .trim();
 
   // Extract price (e.g. "400 rupaye", "rs 400", "400/-", "650/kg")
@@ -606,10 +699,9 @@ export function parseUtterance(
 
   // Stage 3: Normalize Hinglish numbers & units
   const normalizedBase = normalizeHinglishNumbers(cleanText);
+  const itemText = normalizeItemText(cleanText);
   const normalizedText =
-    intent === 'order'
-      ? resolveNegationsAndInlineCorrections(normalizedBase)
-      : normalizedBase;
+    intent === 'order' ? resolveNegationsAndInlineCorrections(itemText) : itemText;
 
   const customerName = extractCustomerName(cleanText, options?.fallbackCustomerName);
   const ambiguityFlags: string[] = [];
@@ -658,8 +750,7 @@ export function parseUtterance(
   const memoryMatches: MemoryMatch[] = [];
   const matchedLines: Array<{ pos: number; line: BillLineItem }> = [];
   const isEditIntent = intent === 'edit';
-  const isRemoveEdit =
-    isEditIntent && /\b(hata\s+do|nikal\s+do|remove\s+karo)\b/i.test(cleanText);
+  const isRemoveEdit = isEditIntent && REMOVE_REGEX.test(cleanText);
 
   const sortedMemory = [...memoryRules].sort(
     (a, b) => b.phrase.length - a.phrase.length,
@@ -669,8 +760,7 @@ export function parseUtterance(
     const catalogItem = catalogById.get(rule.itemId);
     if (!catalogItem) continue;
 
-    const normalizedPhrase = normalizeHinglishNumbers(rule.phrase);
-    const rx = new RegExp(`\\b${escapeRegex(normalizedPhrase)}\\b`, 'gi');
+    const rx = new RegExp(aliasPattern(normalizeItemText(rule.phrase)), 'gi');
     let m: RegExpExecArray | null;
     while ((m = rx.exec(normalizedText)) !== null) {
       let endIdx = m.index + m[0].length;
@@ -678,6 +768,12 @@ export function parseUtterance(
       if (consumedSpans.some((c) => overlaps(c, span))) continue;
 
       const tail = normalizedText.slice(endIdx);
+      // "Meena ji ka regular pouch" names the remembered item twice: count it once.
+      const repeatedName = [catalogItem.name, ...catalogItem.aliases]
+        .sort((a, b) => b.length - a.length)
+        .map((alias) => new RegExp(`^\\s+${aliasPattern(alias)}`, 'i').exec(tail))
+        .find(Boolean);
+      if (repeatedName) endIdx += repeatedName[0].length;
       const trailingDescriptor = /^\s+(?:wala|wali|waala|waali)\s+([a-z0-9-]+)/i.exec(tail);
       if (trailingDescriptor) {
         const trailingWord = trailingDescriptor[1].toLowerCase();
@@ -743,7 +839,7 @@ export function parseUtterance(
   aliasCandidates.sort((a, b) => b.alias.length - a.alias.length);
 
   for (const { alias, item } of aliasCandidates) {
-    const rx = new RegExp(`\\b${escapeRegex(alias)}\\b`, 'gi');
+    const rx = new RegExp(aliasPattern(alias), 'gi');
     let m: RegExpExecArray | null;
     while ((m = rx.exec(normalizedText)) !== null) {
       const span = { start: m.index, end: m.index + m[0].length };

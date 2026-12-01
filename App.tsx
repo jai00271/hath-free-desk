@@ -33,11 +33,13 @@ import { COLORS, FONT, FONT_ASSETS, SHADOWS, SIZES } from './src/components/them
 import { money } from './src/components/view';
 import { STR } from './src/copy/strings';
 import {
+  addBillLine,
   confirmBillInStore,
   formatQty,
   formatRs,
   formatRupeesDecimal,
   getBillStockShortages,
+  newBillLine,
   publishDraftSku,
   recalculateBill,
   removeBillLine,
@@ -460,6 +462,48 @@ function HathFreeDeskApp() {
           return;
         }
 
+        // "Add 1 cushion cover" extends the draft; naming another customer starts a new bill.
+        if (
+          parsed.add_to_bill &&
+          !opts.sourceQueueId &&
+          activeBill &&
+          !activeBill.confirmed &&
+          (!parsed.customer_name ||
+            parsed.customer_name.toLowerCase() === activeBill.customerName.toLowerCase())
+        ) {
+          setUndoStack((prev) => [
+            ...prev.slice(-7),
+            {
+              kind: 'bill',
+              activeBill,
+              billSheetVisible,
+              label: STR.app.undoAddItem(parsed.items.map((item) => item.name).join(', ')),
+            },
+          ]);
+          const extendedBill = parsed.items.reduce(addBillLine, {
+            ...activeBill,
+            segments: [
+              ...activeBill.segments,
+              { kind: 'text' as const, text: STR.app.voiceFixMarker },
+              ...nextSegments,
+            ],
+          });
+          setActiveBill(extendedBill);
+          setBillSheetVisible(true);
+          triggerHaptic('success');
+
+          const addedList = parsed.items
+            .map((item) => `${formatQty(item.quantity, item.unit)} × ${item.name}`)
+            .join(', ');
+          const addedMsg = STR.app.added(addedList, money(extendedBill.totalPaise));
+          setSheetToast(addedMsg);
+          playSpokenConfirmation(
+            `${parsed.items.map((item) => item.name).join(', ')} jod diya. Naya total ${formatRs(extendedBill.totalPaise)}.`,
+            opts.preNotice ? `${opts.preNotice} · ${addedMsg}` : addedMsg,
+          );
+          return;
+        }
+
         setUndoStack((prev) => [
           ...prev.slice(-7),
           {
@@ -741,6 +785,19 @@ function HathFreeDeskApp() {
     setStatusBanner(STR.app.undone(last.label));
   }, [clearTimersAndSpeech, persistStore, store, undoStack]);
 
+  // Hand edits on the bill sheet that get their own undo step.
+  const applyManualEdit = (edit: (bill: ActiveBill) => ActiveBill, label: string) => {
+    if (!activeBill || activeBill.confirmed) return;
+    clearTimersAndSpeech();
+    triggerHaptic('tap');
+    setSheetToast(null);
+    setUndoStack((prev) => [
+      ...prev.slice(-7),
+      { kind: 'bill', activeBill, billSheetVisible: true, label },
+    ]);
+    setActiveBill(edit(activeBill));
+  };
+
   const handleResetDemo = useCallback(async () => {
     clearTimersAndSpeech();
     if (isRecordingRef.current) {
@@ -961,6 +1018,7 @@ function HathFreeDeskApp() {
             visible={billSheetVisible}
             bill={activeBill}
             upiId={store.upiId}
+            catalog={store.catalog}
             isRecording={isRecording}
             recordingSeconds={recordingSeconds}
             heardNow={isStreaming ? { segments, visibleWordLimit } : null}
@@ -994,6 +1052,20 @@ function HathFreeDeskApp() {
               triggerHaptic('tap');
               setActiveBill((prev) => (prev ? updateBillLineQuantity(prev, lineId, nextQty) : null));
             }}
+            onTypeLineQty={(lineId, quantity) => {
+              const line = activeBill?.items.find((item) => item.id === lineId);
+              if (!line) return;
+              applyManualEdit(
+                (bill) => updateBillLineQuantity(bill, lineId, quantity),
+                STR.app.undoQty(line.name),
+              );
+            }}
+            onAddItem={(item) =>
+              applyManualEdit(
+                (bill) => addBillLine(bill, newBillLine(item)),
+                STR.app.undoAddItem(item.name),
+              )
+            }
             onRemoveLine={(lineId) => {
               clearTimersAndSpeech();
               triggerHaptic('tap');

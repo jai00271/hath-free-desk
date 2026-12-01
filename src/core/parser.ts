@@ -157,6 +157,13 @@ const NON_NAME_WORDS = new Set([
   'cancel',
 ]);
 
+// An utterance that opens with "add ..." or closes with "... jod do" / "... bhi add karo".
+const ADD_REGEX =
+  /^\s*(?:(?:please|also|and|aur)[\s,]+)*add\b|\b(?:jod\s*(?:do|dijiye|dena)|bhi\s+(?:add|daal|dal)\s*(?:karo|kar\s*do|kar\s+dijiye|do|dijiye))\s*[.!]*\s*$/i;
+// Wording that starts a bill of its own, even when it closes with "jod do".
+const NEW_BILL_REGEX =
+  /\b(?:bill\s+bana\w*|bill\s+banao|(?:naya|new)\s+(?:bill|order)|make\b[^.!?]*\bbill)\b/i;
+
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -924,6 +931,8 @@ export function parseUtterance(
   }
 
   const totalPaise = items.reduce((sum, item) => sum + item.lineTotalPaise, 0);
+  const addToBill =
+    intent === 'order' && ADD_REGEX.test(cleanText) && !NEW_BILL_REGEX.test(cleanText);
   const payment = detectPaymentStatus(normalizedText, totalPaise);
 
   return {
@@ -938,6 +947,7 @@ export function parseUtterance(
     baaki_amount: payment.baakiPaise,
     total_amount: totalPaise,
     intent,
+    add_to_bill: addToBill,
     ambiguity_flags: ambiguityFlags,
     segments,
   };

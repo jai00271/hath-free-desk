@@ -1,6 +1,6 @@
 // Display-only decisions for the board and bill sheet. No billing math lives here.
 import { formatRupeesDecimal } from '../core/billing.ts';
-import type { ActiveBill, BillLineItem, TranscriptSegment } from '../core/types';
+import type { ActiveBill, BillLineItem, CatalogItem, TranscriptSegment } from '../core/types';
 import { STR } from '../copy/strings.ts';
 
 /** "₹820" for whole rupees, "₹820.50" otherwise. */
@@ -69,4 +69,12 @@ export function quickFixLine(items: BillLineItem[]): BillLineItem | null {
 /** "Patchwork Tote" → "tote", the way it is said at the counter. */
 export function shortItemName(name: string): string {
   return name.trim().split(/\s+/).pop()?.toLowerCase() ?? name;
+}
+
+/** The add-item list: stock whose name or another name contains the typed words. */
+export function searchStock(catalog: CatalogItem[], query: string): CatalogItem[] {
+  const wanted = query.trim().toLowerCase();
+  return catalog.filter((item) =>
+    [item.name, ...item.aliases].some((name) => name.toLowerCase().includes(wanted)),
+  );
 }

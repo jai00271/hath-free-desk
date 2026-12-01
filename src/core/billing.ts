@@ -1,4 +1,4 @@
-import type { ActiveBill, BillLineItem, CatalogItem, DraftSku, DraftSkuProposal, PaymentStatus, StoreState } from './types';
+import type { ActiveBill, BillLineItem, CatalogItem, DraftSku, DraftSkuProposal, ItemUnit, PaymentStatus, StoreState } from './types';
 
 export function formatRupeesDecimal(paise: number): string {
   const safe = Number.isFinite(paise) ? Math.round(paise) : 0;
@@ -90,6 +90,63 @@ export function toggleBillLineOutOfStock(bill: ActiveBill, lineId: string): Acti
   return recalculateBill(updated);
 }
 
+/** Largest quantity that can be typed for one line. */
+export const MAX_LINE_QTY = 9999;
+
+export function minQuantity(unit: ItemUnit): number {
+  return unit === 'pc' ? 1 : 0.25;
+}
+
+/** What one tap of − / + changes, and what a hand-added item starts with. */
+export function quantityStep(unit: ItemUnit): number {
+  return unit === 'pc' ? 1 : 0.5;
+}
+
+/** A typed quantity, or null if it is not one this unit can be billed in. */
+export function parseQuantityInput(raw: string, unit: ItemUnit): number | null {
+  const text = raw.trim();
+  const shape = unit === 'pc' ? /^\d+$/ : /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/;
+  if (!shape.test(text)) return null;
+  const quantity = Number(text);
+  return quantity >= minQuantity(unit) && quantity <= MAX_LINE_QTY ? quantity : null;
+}
+
+export function newBillLine(item: CatalogItem): BillLineItem {
+  const quantity = quantityStep(item.unit);
+  return {
+    id: `line-${item.id}-added`,
+    itemId: item.id,
+    name: item.name,
+    quantity,
+    unit: item.unit,
+    unitPricePaise: item.pricePaise,
+    lineTotalPaise: computeLineTotalPaise(quantity, item.pricePaise),
+    outOfStock: false,
+    matchedViaMemory: false,
+  };
+}
+
+/**
+ * Adds a line to a draft bill. An item already on the bill gains the quantity and keeps
+ * its price; one marked out of stock comes back with only the quantity being added.
+ */
+export function addBillLine(bill: ActiveBill, added: BillLineItem): ActiveBill {
+  if (bill.confirmed) return bill;
+  const onBill = bill.items.some((line) => line.itemId === added.itemId);
+  const items = onBill
+    ? bill.items.map((line) => {
+        if (line.itemId !== added.itemId) return line;
+        const base = line.outOfStock ? 0 : line.quantity;
+        return {
+          ...line,
+          quantity: Math.round((base + added.quantity) * 100) / 100,
+          outOfStock: false,
+        };
+      })
+    : [...bill.items, added];
+  return recalculateBill({ ...bill, items });
+}
+
 export function updateBillLineQuantity(
   bill: ActiveBill,
   lineId: string,
@@ -100,7 +157,7 @@ export function updateBillLineQuantity(
     ...bill,
     items: bill.items.map((line) => {
       if (line.id !== lineId) return line;
-      const minQty = line.unit === 'pc' ? 1 : 0.25;
+      const minQty = minQuantity(line.unit);
       const normalized =
         line.unit === 'pc'
           ? Math.max(minQty, Math.round(nextQty))

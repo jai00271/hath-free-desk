@@ -21,10 +21,13 @@ import {
   buildWhatsAppUrl,
   formatQty,
   formatRupeesDecimal,
+  MAX_LINE_QTY,
+  parseQuantityInput,
+  quantityStep,
   sanitizeIndianPhone,
 } from '../core/billing';
 import { DEFAULT_UPI_ID } from '../core/seed';
-import type { ActiveBill } from '../core/types';
+import type { ActiveBill, BillLineItem, CatalogItem } from '../core/types';
 import { Icon } from './Icons';
 import { ProductSwatch } from './ProductSwatch';
 import { BoardLabel } from './StationBoard';
@@ -35,6 +38,7 @@ import {
   isFullyPaid,
   money,
   payChoice,
+  searchStock,
   quickFixLine,
   sheetHeard,
   shortItemName,
@@ -46,6 +50,7 @@ interface BillSheetProps {
   visible: boolean;
   bill: ActiveBill | null;
   upiId: string;
+  catalog: CatalogItem[];
   isRecording: boolean;
   recordingSeconds: number;
   /** Set while an utterance is still streaming in. */
@@ -59,6 +64,9 @@ interface BillSheetProps {
   onQuickVoiceCommand: (commandText: string) => void;
   onToggleOutOfStock: (lineId: string) => void;
   onChangeLineQty: (lineId: string, nextQty: number) => void;
+  /** An exact quantity typed in, already checked for the line's unit. */
+  onTypeLineQty: (lineId: string, quantity: number) => void;
+  onAddItem: (item: CatalogItem) => void;
   onRemoveLine: (lineId: string) => void;
   onSetPaymentMode: (mode: 'paid' | 'baaki' | 'custom', paidPaise?: number) => void;
   onUpdatePhone: (phone: string) => void;
@@ -72,6 +80,7 @@ export function BillSheet({
   visible,
   bill,
   upiId,
+  catalog,
   isRecording,
   recordingSeconds,
   heardNow,
@@ -83,6 +92,8 @@ export function BillSheet({
   onQuickVoiceCommand,
   onToggleOutOfStock,
   onChangeLineQty,
+  onTypeLineQty,
+  onAddItem,
   onRemoveLine,
   onSetPaymentMode,
   onUpdatePhone,
@@ -96,6 +107,13 @@ export function BillSheet({
   const [editingCustomer, setEditingCustomer] = useState(false);
   const [customerDraft, setCustomerDraft] = useState('');
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
+  const [qtyEdit, setQtyEdit] = useState<{ lineId: string; draft: string } | null>(null);
+  // `atQty` hides the message once the quantity moves on by some other control.
+  const [qtyError, setQtyError] = useState<{ lineId: string; atQty: number } | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [itemSearch, setItemSearch] = useState('');
+  // Blur and the tick button can both finish one edit; the ref lets only the first count.
+  const qtyEditRef = useRef(qtyEdit);
   const isEditingPaidRef = useRef(false);
   const lastBillIdRef = useRef<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -126,6 +144,15 @@ export function BillSheet({
     }
   }, [bill?.billId, bill?.paidPaise]);
 
+  // Half-typed edits do not carry over to another bill or a reopened sheet.
+  useEffect(() => {
+    qtyEditRef.current = null;
+    setQtyEdit(null);
+    setQtyError(null);
+    setAddOpen(false);
+    setItemSearch('');
+  }, [bill?.billId, bill?.confirmed, visible]);
+
   // The sent message sits at the top, so show it as soon as the bill locks.
   useEffect(() => {
     if (bill?.confirmed) scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -140,6 +167,41 @@ export function BillSheet({
   const quickFix = quickFixLine(bill.items);
   const upiMissing = upiId.trim() === DEFAULT_UPI_ID;
   const message = buildWhatsAppBillMessage(bill, upiId);
+  // Confirm waits while a quantity is half typed, so an old number is never sent.
+  const typingQty =
+    !bill.confirmed &&
+    bill.items.some((line) => line.id === qtyEdit?.lineId && !line.outOfStock);
+
+  const setEdit = (next: { lineId: string; draft: string } | null) => {
+    qtyEditRef.current = next;
+    setQtyEdit(next);
+  };
+
+  const finishQtyEdit = (lineId: string) => {
+    const edit = qtyEditRef.current;
+    if (edit?.lineId !== lineId) return;
+    setEdit(null);
+    const line = bill.items.find((item) => item.id === lineId);
+    if (!line || !edit.draft.trim()) return;
+    const quantity = parseQuantityInput(edit.draft, line.unit);
+    if (quantity === null) {
+      setQtyError({ lineId, atQty: line.quantity });
+    } else if (quantity !== line.quantity) {
+      onTypeLineQty(lineId, quantity);
+    }
+  };
+
+  const startQtyEdit = (line: BillLineItem) => {
+    if (qtyEditRef.current) finishQtyEdit(qtyEditRef.current.lineId);
+    setQtyError(null);
+    setEdit({ lineId: line.id, draft: String(line.quantity) });
+  };
+
+  const handleAddItem = (item: CatalogItem) => {
+    setAddOpen(false);
+    setItemSearch('');
+    onAddItem(item);
+  };
 
   const handleCopyUpi = async () => {
     await Clipboard.setStringAsync(upiUri);
@@ -264,6 +326,61 @@ export function BillSheet({
       </View>
     );
 
+  const addItem = () => {
+    const matches = searchStock(catalog, itemSearch);
+    return (
+      <View style={styles.addItem}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: addOpen }}
+          aria-expanded={addOpen}
+          onPress={() => {
+            setItemSearch('');
+            setAddOpen(!addOpen);
+          }}
+          style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
+        >
+          <Icon name={addOpen ? 'close' : 'plus'} size={22} color={COLORS.ink} />
+          <Text style={styles.outlineText}>
+            {addOpen ? STR.sheet.closeAddItem : STR.sheet.addItem}
+          </Text>
+        </Pressable>
+        {addOpen ? (
+          <>
+            <TextInput
+              value={itemSearch}
+              onChangeText={setItemSearch}
+              accessibilityLabel={STR.sheet.searchItems}
+              placeholder={STR.sheet.searchItems}
+              placeholderTextColor={COLORS.mutedText}
+              style={styles.input}
+            />
+            <View style={styles.itemChips}>
+              {matches.map((item) => {
+                const price = `${money(item.pricePaise)}${item.unit === 'kg' ? '/kg' : ''}`;
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={STR.sheet.addNamed(item.name, price)}
+                    onPress={() => handleAddItem(item)}
+                    style={({ pressed }) => [styles.itemChip, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.itemChipText}>{item.name}</Text>
+                    <Text style={styles.itemChipPrice}>{price}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {matches.length === 0 ? (
+              <Text style={styles.itemRate}>{STR.sheet.noMatch}</Text>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+    );
+  };
+
   const items = (
     <View>
       <View style={styles.itemsHeader}>
@@ -273,7 +390,7 @@ export function BillSheet({
         <Text style={styles.itemsColumn}>{STR.sheet.amount}</Text>
       </View>
       {bill.items.map((line) => {
-        const step = line.unit === 'kg' ? 0.5 : 1;
+        const step = quantityStep(line.unit);
         const shortage = stockShortages[line.id];
         return (
           <View key={line.id} style={styles.line}>
@@ -309,7 +426,31 @@ export function BillSheet({
 
             {!bill.confirmed ? (
               <View style={styles.lineControls}>
-                {!line.outOfStock ? (
+                {line.outOfStock ? null : qtyEdit?.lineId === line.id ? (
+                  <View style={styles.stepper}>
+                    <TextInput
+                      value={qtyEdit.draft}
+                      onChangeText={(draft) => setEdit({ lineId: line.id, draft })}
+                      accessibilityLabel={STR.sheet.typeQty(line.name)}
+                      autoFocus
+                      selectTextOnFocus
+                      keyboardType={line.unit === 'pc' ? 'number-pad' : 'decimal-pad'}
+                      returnKeyType="done"
+                      onBlur={() => finishQtyEdit(line.id)}
+                      onSubmitEditing={() => finishQtyEdit(line.id)}
+                      style={styles.qtyInput}
+                    />
+                    {line.unit === 'kg' ? <Text style={styles.qtyUnit}>kg</Text> : null}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={STR.sheet.setQty}
+                      onPress={() => finishQtyEdit(line.id)}
+                      style={({ pressed }) => [styles.qtySet, pressed && styles.pressed]}
+                    >
+                      <Icon name="check" size={24} color={COLORS.surface} />
+                    </Pressable>
+                  </View>
+                ) : (
                   <View style={styles.stepper}>
                     <Pressable
                       accessibilityRole="button"
@@ -319,7 +460,14 @@ export function BillSheet({
                     >
                       <Icon name="minus" size={24} color={COLORS.ink} />
                     </Pressable>
-                    <Text style={styles.stepValue}>{formatQty(line.quantity, line.unit)}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={STR.sheet.typeQty(line.name)}
+                      onPress={() => startQtyEdit(line)}
+                      style={({ pressed }) => [styles.stepValueButton, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.stepValue}>{formatQty(line.quantity, line.unit)}</Text>
+                    </Pressable>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={STR.sheet.increase(line.name)}
@@ -329,7 +477,7 @@ export function BillSheet({
                       <Icon name="plus" size={24} color={COLORS.ink} />
                     </Pressable>
                   </View>
-                ) : null}
+                )}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -361,9 +509,19 @@ export function BillSheet({
                 </Pressable>
               </View>
             ) : null}
+            {!bill.confirmed &&
+            qtyError?.lineId === line.id &&
+            qtyError.atQty === line.quantity ? (
+              <Text style={styles.shortage} accessibilityLiveRegion="polite">
+                {line.unit === 'pc'
+                  ? STR.sheet.qtyPieces(MAX_LINE_QTY)
+                  : STR.sheet.qtyWeight(MAX_LINE_QTY)}
+              </Text>
+            ) : null}
           </View>
         );
       })}
+      {!bill.confirmed ? addItem() : null}
     </View>
   );
 
@@ -472,7 +630,14 @@ export function BillSheet({
                 ) : (
                   <Text style={styles.stripLabel}>{STR.sheet.total}</Text>
                 )}
-                <Text style={styles.stripTotal} numberOfLines={1}>
+                <Text
+                  // A long total steps down in size so the money is never cut off.
+                  style={[
+                    styles.stripTotal,
+                    money(bill.totalPaise).length > 5 && styles.stripTotalLong,
+                  ]}
+                  numberOfLines={1}
+                >
                   {money(bill.totalPaise)}
                 </Text>
               </View>
@@ -692,7 +857,11 @@ export function BillSheet({
           </ScrollView>
 
           <View style={styles.footer}>
-            {canConfirm ? (
+            {typingQty ? (
+              <View style={styles.footerWait}>
+                <Text style={styles.footerNote}>{STR.sheet.finishQty}</Text>
+              </View>
+            ) : canConfirm ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => void handleConfirmAndWhatsApp()}
@@ -717,7 +886,9 @@ export function BillSheet({
                 </View>
               </Pressable>
             ) : (
-              <Text style={styles.footerNote}>{STR.sheet.nothingToSend}</Text>
+              <View style={styles.footerWait}>
+                <Text style={styles.footerNote}>{STR.sheet.nothingToSend}</Text>
+              </View>
             )}
           </View>
         </View>
@@ -861,6 +1032,9 @@ const styles = StyleSheet.create({
     lineHeight: 54,
     color: COLORS.ink,
     fontVariant: ['tabular-nums'],
+  },
+  stripTotalLong: {
+    fontSize: TYPE.figure,
   },
   stripRight: {
     marginLeft: 'auto',
@@ -1062,18 +1236,77 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepValue: {
-    ...FONT.bold,
-    minWidth: 50,
-    paddingHorizontal: 4,
+  stepValueButton: {
+    minWidth: 54,
     height: SIZES.minTarget,
-    lineHeight: SIZES.minTarget,
-    textAlign: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
     borderLeftWidth: 2,
     borderRightWidth: 2,
     borderColor: COLORS.hairline,
+  },
+  stepValue: {
+    ...FONT.bold,
     fontSize: TYPE.body,
     color: COLORS.ink,
+    textDecorationLine: 'underline',
+    fontVariant: ['tabular-nums'],
+  },
+  qtyInput: {
+    ...FONT.bold,
+    width: 84,
+    height: SIZES.minTarget,
+    paddingHorizontal: 4,
+    textAlign: 'center',
+    fontSize: TYPE.body,
+    color: COLORS.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  qtyUnit: {
+    ...FONT.semi,
+    alignSelf: 'center',
+    paddingHorizontal: 6,
+    fontSize: 18,
+    color: COLORS.mutedText,
+  },
+  qtySet: {
+    width: SIZES.minTarget,
+    height: SIZES.minTarget,
+    backgroundColor: COLORS.slate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addItem: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.hairline,
+    paddingTop: 12,
+    gap: SIZES.padSm,
+  },
+  itemChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SIZES.padSm,
+  },
+  itemChip: {
+    maxWidth: '100%',
+    minHeight: SIZES.minTarget,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderWidth: 2,
+    borderColor: COLORS.hairlineStrong,
+    borderRadius: SIZES.radiusPill,
+  },
+  itemChipText: {
+    ...FONT.bold,
+    fontSize: 18,
+    color: COLORS.ink,
+  },
+  itemChipPrice: {
+    ...FONT.regular,
+    fontSize: TYPE.label,
+    color: COLORS.mutedText,
     fontVariant: ['tabular-nums'],
   },
   stockButton: {
@@ -1347,9 +1580,12 @@ const styles = StyleSheet.create({
     fontSize: TYPE.label,
     color: COLORS.ink,
   },
+  footerWait: {
+    minHeight: SIZES.ptt,
+    justifyContent: 'center',
+  },
   footerNote: {
     ...FONT.semi,
-    minHeight: SIZES.minTarget,
     fontSize: TYPE.body,
     color: COLORS.ink,
     textAlign: 'center',

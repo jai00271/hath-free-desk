@@ -77,6 +77,8 @@ export interface ParsedUtterance {
   intent: UtteranceIntent;
   ambiguity_flags: string[];
   draft_sku?: DraftSkuProposal;
+  /** An order worded as an addition ("add 1 tote", "tote bhi jod do"). */
+  add_to_bill?: boolean;
   segments: TranscriptSegment[];
 }
 
